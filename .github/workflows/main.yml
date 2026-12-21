@@ -56,19 +56,22 @@ jobs:
           & $nsis "/DAPP_VERSION=${{ env.VERSION }}" "installer.nsi"
           if ($LASTEXITCODE -ne 0) { throw "NSIS build failed" }
 
-      - name: Install WiX Toolset 3 + cargo-wix
+      # MSI is a bonus that often fails on hosted runners (WiX/cargo-wix).
+      # The NSIS setup.exe above is the guaranteed single-file installer.
+      - name: Install WiX Toolset 3 + cargo-wix (optional MSI)
+        continue-on-error: true
         shell: pwsh
         run: |
           choco install wixtoolset --no-progress -y
           cargo install cargo-wix --locked --version 0.3.5
 
-      - name: Build MSI
+      - name: Build MSI (optional)
+        continue-on-error: true
         shell: pwsh
         working-directory: app
         run: |
           cargo wix init --force
           cargo wix --no-build --nocapture
-          if ($LASTEXITCODE -ne 0) { throw "MSI build failed" }
           Get-ChildItem -Recurse -Filter "*.msi" | Select-Object FullName
 
       - name: Collect Windows installers
@@ -114,7 +117,8 @@ jobs:
           cargo deb --no-build
           ls -la target/debian/
 
-      - name: Build AppImage
+      - name: Build AppImage (optional)
+        continue-on-error: true
         working-directory: app
         run: |
           set -euo pipefail
@@ -134,7 +138,7 @@ jobs:
         run: |
           mkdir -p release-assets
           cp app/target/debian/*.deb release-assets/
-          cp app/*.AppImage release-assets/
+          cp app/*.AppImage release-assets/ 2>/dev/null || true
           ls -la release-assets
 
       - uses: actions/upload-artifact@v4
@@ -245,12 +249,14 @@ jobs:
 
             | Platform | Installer | How to install |
             |----------|-----------|----------------|
-            | Windows | `markdown-studio-${{ env.VERSION }}-windows-x64-setup.exe` | Double-click Ã¢â€ â€™ Next Ã¢â€ â€™ Install |
-            | Windows | `markdown-studio_${{ env.VERSION }}_x64.msi` | Double-click MSI installer |
+            | Windows | `markdown-studio-${{ env.VERSION }}-windows-x64-setup.exe` | Double-click -> Next -> Install |
             | Linux (Debian/Ubuntu) | `markdown-studio_${{ env.VERSION }}_amd64.deb` | `sudo dpkg -i <file>.deb` |
-            | Linux (any distro) | `markdown-studio-${{ env.VERSION }}-linux-x86_64.AppImage` | `chmod +x` Ã¢â€ â€™ double-click |
-            | macOS | `markdown-studio-${{ env.VERSION }}-macos-aarch64.dmg` | Open Ã¢â€ â€™ drag to Applications |
+            | macOS | `markdown-studio-${{ env.VERSION }}-macos-aarch64.dmg` | Open -> drag to Applications |
             | macOS | `markdown-studio-${{ env.VERSION }}-macos-aarch64.pkg` | Double-click PKG installer |
+
+            Bonus installers (may not be present if their optional build step failed):
+            `markdown-studio_${{ env.VERSION }}_x64.msi` (Windows MSI),
+            `markdown-studio-${{ env.VERSION }}-linux-x86_64.AppImage` (portable Linux).
 
             Built with Rust + GPUI. No Tauri, no webview, no Node.js.
           draft: false
