@@ -1,7 +1,11 @@
-node_modules
-dist
-dist-ssr
-src-tauri/target
+# Rust build artifacts
+app/target/
+
+# Node (legacy, artık kullanılmıyor)
+node_modules/
+dist/
+dist-ssr/
+
+# Local
 *.local
 .DS_Store
-src-tauri/gen/schemas

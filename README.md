@@ -1,40 +1,72 @@
 # Markdown Studio (Windows, macOS, Linux)
 
-Hızlı, hafif ve çok platformlu masaüstü Markdown görüntüleyici ve düzenleyici (Tauri v2 + Rust + React).
+A fast, lightweight, cross-platform Markdown viewer and editor written entirely in **Rust + GPUI** — no webview, no Tauri, no Node.js, no React.
 
-## Özellikler
-- **Anında Açılış & Düzenleme:** Bölünmüş görünüm (Split), Sadece Editör ve Sadece Önizleme modları.
-- **Tema Desteği:** Sistem Varsayılanı (işletim sistemi temasını canlı takip eder), Açık, Koyu, Sepia ve Nord temaları. Kod renklendirme her temada okunaklıdır.
-- **Güvenli Önizleme:** Markdown içindeki HTML, DOMPurify ile temizlenir; önizlemedeki bağlantılar sistem tarayıcısında açılır.
-- **Kaydedilmemiş Değişiklik Koruması:** Yeni / Aç / pencereyi kapatma sırasında uyarı verir; pencere başlığında `●` göstergesi bulunur.
-- **Dosya Türü İlişkilendirme:** Kurulumda `.md`, `.markdown`, `.mdown`, `.mkd` ilişkilendirmesi; uygulama zaten açıkken başka bir `.md` dosyasına çift tıklanırsa dosya aynı pencerede açılır.
-- **DOCX Dışa Aktarma:** Harici program (Pandoc vb.) gerektirmeden `.docx` olarak kaydetme. Başlıklar, kalın/italik/üstü çizili, bağlantılar, gerçek Word listeleri (iç içe, sıralı, görev listesi), alıntılar, kod blokları ve hizalı tablolar desteklenir. Görseller gömülmez, yerine alternatif metin yazılır.
-- **PDF:** Sistemin yazdırma penceresini açar; oradan "PDF olarak kaydet" seçilir. Çıktı her zaman açık renklerle alınır.
+![Markdown Studio](app/assets/icons/128x128.png)
 
-## Yerel Geliştirme
+## ✨ Features
+
+- **Native GPUI UI:** Direct native rendering for maximum startup speed
+- **Split / Editor / Preview modes:** Flexible workspace layout
+- **5 themes:** System / Light / Dark / Sepia / Nord
+- **DOCX export:** Native `docx-rs` crate — no external programs
+- **PDF export:** Native `printpdf` crate — no external programs
+- **Single instance:** TCP IPC on `127.0.0.1:47621` — opening a `.md` file in a second instance forwards it to the running window
+- **CLI file argument:** `markdown-studio path/to/file.md`
+- **File association:** `.md`, `.markdown`, `.mdown`, `.mkd` (Windows registry, Linux `xdg-mime`, macOS instructions)
+- **Unsaved-changes protection:** `●` indicator in the window title + confirmation on close
+- **Word / character counter** in the status bar
+- **Settings modal:** theme selection and file-association registration
+- **Welcome content:** `DEFAULT_MD` shown on first launch
+
+## 📦 Release (v1.0.1)
+
+GitHub Actions builds the app directly with `cargo build --release` for Windows, macOS and Linux, then publishes the archives as a GitHub Release. No manual file upload is needed.
+
+Download binaries from the **Releases** page:
+
+| Platform | Archive |
+|----------|---------|
+| Windows x86_64 | `markdown-studio-v1.0.1-windows-x86_64.zip` |
+| macOS aarch64 | `markdown-studio-v1.0.1-macos-aarch64.tar.gz` |
+| Linux x86_64 | `markdown-studio-v1.0.1-linux-x86_64.tar.gz` |
+
+## 🛠 Building from source
+
+Requirements: Rust stable 1.100+ and platform GPUI dependencies (X11/Wayland dev libs on Linux).
+
 ```bash
-npm install
-npm run tauri dev
-```
-Gereksinimler: Node.js 20+, Rust (stable) ve işletim sisteminize uygun [Tauri v2 ön koşulları](https://v2.tauri.app/start/prerequisites/).
+# Development
+cargo run --manifest-path app/Cargo.toml
 
-## İkonlar
-İkonlar `src-tauri/icons/` altında depoya dahildir. Kaynak görseli değiştirirseniz hepsini yeniden üretmek için:
-```bash
-npx tauri icon src-tauri/icons/icon.png
+# Release
+cargo build --release --manifest-path app/Cargo.toml
+# Binary: app/target/release/markdown-studio(.exe)
 ```
-(Kaynak görsel kare ve tercihen 1024×1024 PNG olmalıdır.)
 
-## GitHub Üzerinden Otomatik Build Alma
-1. Bu projeyi yeni bir GitHub deposuna (repository) yükleyin.
-2. Paket oluşturmak için bir sürüm etiketi (tag) gönderin veya GitHub Actions sekmesinden **Build & Release Cross-Platform App** iş akışını (`.github/workflows/main.yml`) manuel tetikleyin:
-```bash
-git tag v1.0.0
-git push origin v1.0.0
+## 📁 Project structure
+
 ```
-Derleme tamamlandığında **Releases** sekmesinde (taslak olarak) Windows (`.msi`/`.exe`), macOS (`.dmg`) ve Linux (`.deb`/`.AppImage`) kurulum dosyaları hazır olacaktır.
+MarkdownStudio/
+├── app/                     # Rust + GPUI application (the entire app)
+│   ├── src/                 # main.rs, app.rs, theme.rs, ipc.rs,
+│   │                        # settings.rs, file_assoc.rs, export/*
+│   ├── assets/icons/        # App icons (.ico/.icns/.png + SVG toolbar icons)
+│   ├── assets/fonts/        # Embedded font for PDF export
+│   ├── Cargo.toml           # Dependencies + optimized release profile
+│   ├── build.rs             # Windows icon + VERSIONINFO resource
+│   └── resources/app.rc     # Windows resource script
+├── .github/workflows/       # CI/CD: cargo build + GitHub Release
+└── README.md
+```
 
-## Notlar
-- **Windows varsayılan uygulama:** Windows 10/11, kullanıcının seçtiği varsayılan uygulamayı programların sessizce değiştirmesine izin vermez. Ayarlar'daki düğme kayıt defterini hazırlar ve *Varsayılan uygulamalar* sayfasını açar; son seçimi orada yapmanız gerekir.
-- **Linux AppImage:** AppImage kendini sisteme kaydetmediği için dosya ilişkilendirmesi `.deb` kurulumunda çalışır.
-- **Dosya erişimi:** Bir editör, dosyanın bulunduğu yere kaydedebilmelidir; bu nedenle `src-tauri/capabilities/default.json` içinde okuma/yazma kapsamı geniştir. Önizleme HTML'i temizlendiği ve bir CSP uygulandığı için kötü amaçlı bir `.md` dosyası bu izinleri kullanamaz.
+Legacy Tauri/React sources are preserved only in `MarkdownStudio_old_*.zip*` archives and are not part of the build.
+
+## 🧰 Technologies
+
+- **GPUI 0.3.0 + gpui-component 1.1.0** — native UI, no webview
+- **pulldown-cmark** — Markdown parsing
+- **docx-rs 0.4.22** — DOCX generation
+- **printpdf 0.14.0** — PDF generation
+- **rfd 0.18** — native file dialogs
+- **Rust stable 1.100.1** — edition 2024
