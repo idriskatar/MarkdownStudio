@@ -1,10 +1,11 @@
-
 name: Build Cross-Platform App (CI)
 
 on:
   push:
     branches:
       - main
+    tags:
+      - 'v1.0.1'
   pull_request:
     branches:
       - main
@@ -12,6 +13,7 @@ on:
 
 permissions:
   contents: read
+  packages: read
 
 jobs:
   build:
@@ -82,3 +84,36 @@ jobs:
             src-tauri/target/release/bundle/msi/*.msi
           if-no-files-found: error
           retention-days: 30
+
+      - name: Create GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v1.0.1')
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.1
+          name: v1.0.1 Release
+          body: |
+            # Markdown Studio v1.0.1
+
+            ## What's New
+
+            - GPUI tabanlı yeni uygulama mimarisi
+            - DOCX ve PDF dışa aktarımı
+            - Multiplatform destek (Windows, macOS, Linux)
+            - 5 tema (system/light/dark/sepia/nord)
+            - Tek örnek (single instance) uygulaması
+            - CLI arg ile dosya açma
+            - Dosya türü ilişkilendirme (.md, .markdown, .mdown, .mkd)
+
+            ## Downloads
+
+            ## Windows
+            - [Markdown Studio Setup Executable](src-tauri/target/release/bundle/nsis/Markdown Studio_1.0.1_x64-setup.exe)
+            - [Markdown Studio MSI Installer](src-tauri/target/release/bundle/msi/Markdown Studio_1.0.1_x64-en-US.msi)
+
+            ## macOS
+            (Artifacts will be available here once macOS build completes)
+
+            ## Linux
+            (Artifacts will be available here once Linux build completes)
+          draft: false
+          prerelease: false
