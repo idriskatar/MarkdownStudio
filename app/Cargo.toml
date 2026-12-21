@@ -1,6 +1,6 @@
 [package]
 name = "markdown-studio"
-version = "1.0.1"
+version = "1.0.2"
 edition = "2024"
 description = "Cross-platform Markdown Viewer and Editor"
 authors = ["Markdown Studio"]
@@ -30,6 +30,22 @@ image = { version = "0.25", default-features = false, features = ["png"] }
 
 [target.'cfg(target_os = "windows")'.build-dependencies]
 embed-resource = "3.0"
+
+[package.metadata.deb]
+maintainer = "Idris Katar <idris.katar@example.com>"
+copyright = "2026, Idris Katar"
+extended-description = """\
+A fast, native Markdown viewer and editor built with Rust and GPUI.
+No webview, no Electron. Features live preview, 5 themes, DOCX/PDF export,
+single-instance file association and an optimized fast startup."""
+depends = "$auto"
+section = "utils"
+priority = "optional"
+assets = [
+    ["target/release/markdown-studio", "usr/bin/markdown-studio", "755"],
+    ["assets/icons/128x128.png", "usr/share/icons/hicolor/128x128/apps/markdown-studio.png", "644"],
+    ["assets/desktop/markdown-studio.desktop", "usr/share/applications/markdown-studio.desktop", "644"],
+]
 
 [profile.release]
 opt-level = 3

@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Markdown Studio
+Comment=Fast native Markdown viewer and editor
+Exec=markdown-studio %f
+Icon=markdown-studio
+Terminal=false
+Categories=Development;Utility;TextEditor;
+MimeType=text/markdown;text/x-markdown;
+StartupWMClass=markdown-studio
