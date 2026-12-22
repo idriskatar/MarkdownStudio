@@ -17,7 +17,6 @@ use gpui::{
 };
 use gpui_component::Root;
 use gpui_platform::application;
-use rfd::{MessageButtons, MessageDialog, MessageDialogResult, MessageLevel};
 
 use app::{APP_TITLE, InitialState, MarkdownApp, apply_palette, is_dark_appearance};
 
@@ -47,20 +46,16 @@ fn main() {
         ipc::Instance::Unavailable => None,
     };
 
-    let (content, file_path) = match initial_path {
+    let (content, file_path, startup_error) = match initial_path {
         Some(path) => match std::fs::read_to_string(&path) {
-            Ok(text) => (text, Some(path)),
-            Err(e) => {
-                MessageDialog::new()
-                    .set_level(MessageLevel::Error)
-                    .set_title(APP_TITLE)
-                    .set_description(format!("Dosya okunamadı: {}", e))
-                    .set_buttons(MessageButtons::Ok)
-                    .show();
-                (app::DEFAULT_MD.to_string(), None)
-            }
+            Ok(text) => (text, Some(path), None),
+            Err(e) => (
+                app::DEFAULT_MD.to_string(),
+                None,
+                Some(format!("Dosya okunamadı: {}", e)),
+            ),
         },
-        None => (app::DEFAULT_MD.to_string(), None),
+        None => (app::DEFAULT_MD.to_string(), None, None),
     };
 
     let theme_mode = settings::load_theme();
@@ -69,6 +64,7 @@ fn main() {
         file_path,
         theme: theme_mode,
         ipc_rx,
+        startup_error,
     };
 
     let initial_title = {
@@ -110,21 +106,7 @@ fn main() {
 
             let view_for_close = view.clone();
             window.on_window_should_close(cx, move |_window, cx| {
-                if !view_for_close.read(cx).is_dirty() {
-                    cx.quit();
-                    return true;
-                }
-                let result = MessageDialog::new()
-                    .set_level(MessageLevel::Warning)
-                    .set_title(APP_TITLE)
-                    .set_description("Kaydedilmemiş değişiklikler var. Yine de kapatılsın mı?")
-                    .set_buttons(MessageButtons::YesNo)
-                    .show();
-                let confirmed = matches!(result, MessageDialogResult::Yes);
-                if confirmed {
-                    cx.quit();
-                }
-                confirmed
+                view_for_close.update(cx, |app, cx| app.handle_window_close(cx))
             });
 
             cx.new(|cx| Root::new(view, window, cx))

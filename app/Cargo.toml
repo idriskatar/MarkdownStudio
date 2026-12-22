@@ -1,6 +1,6 @@
 [package]
 name = "markdown-studio"
-version = "1.0.2"
+version = "1.0.3"
 edition = "2024"
 description = "Cross-platform Markdown Viewer and Editor"
 authors = ["Markdown Studio"]
@@ -17,7 +17,6 @@ gpui-component = "1.1.0"
 pulldown-cmark = { version = "0.13.6", default-features = false, features = ["html"] }
 docx-rs = { version = "0.4.22", default-features = false }
 printpdf = { version = "0.14.0", default-features = false }
-rfd = "0.18.0"
 directories = "6.0.0"
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"

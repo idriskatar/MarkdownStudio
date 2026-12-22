@@ -8,13 +8,12 @@ use std::time::Duration;
 use gpui::prelude::*;
 use gpui::{
     AnyElement, App, ClickEvent, Context, Entity, Focusable as _, FontWeight, Hsla, IntoElement,
-    MouseButton, MouseDownEvent, SharedString, Subscription, Window, WindowAppearance, div, hsla,
-    px, rgb, svg,
+    MouseButton, MouseDownEvent, PathPromptOptions, SharedString, Subscription, Window,
+    WindowAppearance, div, hsla, px, rgb, svg,
 };
 use gpui_component::Theme as GpuiTheme;
 use gpui_component::input::{InputEvent, Textarea, TextareaState};
 use gpui_component::text::TextView;
-use rfd::{FileDialog, MessageButtons, MessageDialog, MessageDialogResult, MessageLevel};
 
 use crate::theme::{self, Palette, ThemeMode};
 
@@ -47,6 +46,7 @@ pub struct InitialState {
     pub file_path: Option<PathBuf>,
     pub theme: ThemeMode,
     pub ipc_rx: Option<Receiver<String>>,
+    pub startup_error: Option<String>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -54,6 +54,35 @@ enum ViewMode {
     Split,
     Editor,
     Preview,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum DialogLevel {
+    Info,
+    Warning,
+    Error,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum DialogButtons {
+    Ok,
+    YesNo,
+}
+
+#[derive(Clone)]
+enum DialogAction {
+    None,
+    NewFile,
+    OpenFile(PathBuf),
+    CloseWindow,
+}
+
+struct DialogState {
+    level: DialogLevel,
+    title: SharedString,
+    message: SharedString,
+    buttons: DialogButtons,
+    action: DialogAction,
 }
 
 pub struct MarkdownApp {
@@ -67,6 +96,7 @@ pub struct MarkdownApp {
     system_dark: bool,
     show_settings: bool,
     assoc_status: String,
+    dialog: Option<DialogState>,
     editor: Entity<TextareaState>,
     ipc_rx: Option<Receiver<String>>,
     _subscriptions: Vec<Subscription>,
@@ -80,29 +110,18 @@ pub fn is_dark_appearance(appearance: WindowAppearance) -> bool {
     matches!(appearance, WindowAppearance::Dark | WindowAppearance::VibrantDark)
 }
 
-fn message_info(text: &str) {
-    MessageDialog::new()
-        .set_level(MessageLevel::Info)
-        .set_title(APP_TITLE)
-        .set_description(text)
-        .set_buttons(MessageButtons::Ok)
-        .show();
-}
-
-fn message_error(text: &str) {
-    MessageDialog::new()
-        .set_level(MessageLevel::Error)
-        .set_title(APP_TITLE)
-        .set_description(text)
-        .set_buttons(MessageButtons::Ok)
-        .show();
-}
-
 fn with_extension_if_missing(mut path: PathBuf, ext: &str) -> PathBuf {
     if path.extension().is_none() {
         path.set_extension(ext);
     }
     path
+}
+
+/// Kaydetme diyalogları için başlangıç klasörü.
+fn default_directory() -> PathBuf {
+    directories::UserDirs::new()
+        .map(|dirs| dirs.home_dir().to_path_buf())
+        .unwrap_or_else(|| PathBuf::from("."))
 }
 
 impl MarkdownApp {
@@ -125,6 +144,13 @@ impl MarkdownApp {
             system_dark,
             show_settings: false,
             assoc_status: String::new(),
+            dialog: initial.startup_error.map(|message| DialogState {
+                level: DialogLevel::Error,
+                title: APP_TITLE.into(),
+                message: message.into(),
+                buttons: DialogButtons::Ok,
+                action: DialogAction::None,
+            }),
             editor,
             ipc_rx: initial.ipc_rx,
             _subscriptions: Vec::new(),
@@ -193,10 +219,6 @@ impl MarkdownApp {
         self.system_dark
     }
 
-    pub fn is_dirty(&self) -> bool {
-        self.is_dirty
-    }
-
     fn update_title(&self, window: &mut Window) {
         let name = self
             .file_path
@@ -259,18 +281,84 @@ impl MarkdownApp {
         cx.notify();
     }
 
-    fn confirm_discard() -> bool {
-        matches!(
-            MessageDialog::new()
-                .set_level(MessageLevel::Warning)
-                .set_title(APP_TITLE)
-                .set_description(
-                    "Kaydedilmemiş değişiklikler var. Devam ederseniz kaybolacaklar."
-                )
-                .set_buttons(MessageButtons::YesNo)
-                .show(),
-            MessageDialogResult::Yes
-        )
+    fn show_dialog(
+        &mut self,
+        level: DialogLevel,
+        title: impl Into<SharedString>,
+        message: impl Into<SharedString>,
+        buttons: DialogButtons,
+        action: DialogAction,
+        cx: &mut Context<Self>,
+    ) {
+        self.dialog = Some(DialogState {
+            level,
+            title: title.into(),
+            message: message.into(),
+            buttons,
+            action,
+        });
+        cx.notify();
+    }
+
+    fn show_info(&mut self, message: impl Into<SharedString>, cx: &mut Context<Self>) {
+        self.show_dialog(DialogLevel::Info, APP_TITLE, message, DialogButtons::Ok, DialogAction::None, cx);
+    }
+
+    fn show_error(&mut self, message: impl Into<SharedString>, cx: &mut Context<Self>) {
+        self.show_dialog(DialogLevel::Error, APP_TITLE, message, DialogButtons::Ok, DialogAction::None, cx);
+    }
+
+    fn close_dialog(&mut self, cx: &mut Context<Self>) {
+        self.dialog = None;
+        cx.notify();
+    }
+
+    /// Devam etmeden önce kaydedilmemiş değişiklik onayı ister.
+    /// `false` dönerse işlem ertelenir ve kullanıcı onayı beklenir.
+    fn require_confirm(&mut self, action: DialogAction, cx: &mut Context<Self>) -> bool {
+        if self.is_dirty {
+            self.show_dialog(
+                DialogLevel::Warning,
+                APP_TITLE,
+                "Kaydedilmemiş değişiklikler var. Devam ederseniz kaybolacaklar.",
+                DialogButtons::YesNo,
+                action,
+                cx,
+            );
+            false
+        } else {
+            true
+        }
+    }
+
+    fn dialog_yes(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let action = self.dialog.take().map(|d| d.action);
+        self.dialog = None;
+        match action {
+            Some(DialogAction::NewFile) => self.set_document(String::new(), None, window, cx),
+            Some(DialogAction::OpenFile(path)) => self.load_file(path, window, cx),
+            Some(DialogAction::CloseWindow) => cx.quit(),
+            _ => {}
+        }
+        cx.notify();
+    }
+
+    /// Pencere kapatılırken çağrılır: kirliyse onay modalı gösterir ve kapatmayı erteler.
+    pub fn handle_window_close(&mut self, cx: &mut Context<Self>) -> bool {
+        if self.is_dirty {
+            self.show_dialog(
+                DialogLevel::Warning,
+                APP_TITLE,
+                "Kaydedilmemiş değişiklikler var. Yine de kapatılsın mı?",
+                DialogButtons::YesNo,
+                DialogAction::CloseWindow,
+                cx,
+            );
+            false
+        } else {
+            cx.quit();
+            true
+        }
     }
 
     fn set_document(
@@ -291,53 +379,58 @@ impl MarkdownApp {
         cx.notify();
     }
 
+    fn load_file(&mut self, path: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
+        match std::fs::read_to_string(&path) {
+            Ok(text) => self.set_document(text, Some(path), window, cx),
+            Err(e) => self.show_error(format!("Dosya okunamadı: {}", e), cx),
+        }
+    }
+
     pub fn open_file_from_path(
         &mut self,
         path: PathBuf,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.is_dirty && !Self::confirm_discard() {
+        if !self.require_confirm(DialogAction::OpenFile(path.clone()), cx) {
             return;
         }
-        match std::fs::read_to_string(&path) {
-            Ok(text) => self.set_document(text, Some(path), window, cx),
-            Err(e) => message_error(&format!("Dosya okunamadı: {}", e)),
-        }
+        self.load_file(path, window, cx);
     }
 
     fn handle_new(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.is_dirty && !Self::confirm_discard() {
+        if !self.require_confirm(DialogAction::NewFile, cx) {
             return;
         }
         self.set_document(String::new(), None, window, cx);
     }
 
     fn handle_open(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let picked = FileDialog::new()
-            .add_filter("Markdown", &["md", "markdown", "mdown", "mkd", "txt"])
-            .set_title("Dosya Aç")
-            .pick_file();
-        if let Some(path) = picked {
-            self.open_file_from_path(path, window, cx);
-        }
+        // rfd'nin blocking diyaloğu GPUI'nin App borrow'unu yeniden almaya
+        // çalışıp çökmeye neden oluyordu. GPUI'nin async API'sini kullanıyoruz.
+        let rx = cx.prompt_for_paths(PathPromptOptions {
+            files: true,
+            directories: false,
+            multiple: false,
+            prompt: Some("Dosya Aç".into()),
+        });
+        cx.spawn_in(window, async move |this, cx| {
+            let result = rx.await;
+            let _ = this.update_in(cx, |app, window, cx| match result {
+                Ok(Ok(Some(paths))) => {
+                    if let Some(path) = paths.into_iter().next() {
+                        app.open_file_from_path(path, window, cx);
+                    }
+                }
+                Ok(Ok(None)) => {}
+                Ok(Err(e)) => app.show_error(format!("Dosya seçilemedi: {}", e), cx),
+                Err(_) => {}
+            });
+        })
+        .detach();
     }
 
-    fn handle_save(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let target = if let Some(path) = &self.file_path {
-            path.clone()
-        } else {
-            match FileDialog::new()
-                .add_filter("Markdown", &["md"])
-                .set_title("Kaydet")
-                .set_file_name("belge.md")
-                .save_file()
-            {
-                Some(path) => with_extension_if_missing(path, "md"),
-                None => return,
-            }
-        };
-
+    fn save_to(&mut self, target: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
         match std::fs::write(&target, self.content.as_bytes()) {
             Ok(()) => {
                 self.file_path = Some(target);
@@ -345,48 +438,76 @@ impl MarkdownApp {
                 self.update_title(window);
                 cx.notify();
             }
-            Err(e) => message_error(&format!("Kaydetme hatası: {}", e)),
+            Err(e) => self.show_error(format!("Kaydetme hatası: {}", e), cx),
         }
     }
 
-    fn handle_export_docx(&mut self, _window: &mut Window, cx: &mut Context<Self>) {
-        let Some(path) = FileDialog::new()
-            .add_filter("Word Belgesi", &["docx"])
-            .set_title("Word (.docx) Olarak Kaydet")
-            .set_file_name("belge.docx")
-            .save_file()
-        else {
+    fn handle_save(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(path) = self.file_path.clone() {
+            self.save_to(path, window, cx);
             return;
-        };
-        let path = with_extension_if_missing(path, "docx");
-        let result = crate::export::docx::markdown_to_docx(&self.content).and_then(|bytes| {
-            std::fs::write(&path, bytes).map_err(|e| format!("Dosya yazılamadı: {}", e))
-        });
-        match result {
-            Ok(()) => message_info("DOCX dosyası başarıyla kaydedildi."),
-            Err(e) => message_error(&format!("DOCX dönüştürme hatası: {}", e)),
         }
-        cx.notify();
+        let rx = cx.prompt_for_new_path(&default_directory(), Some("belge.md"));
+        cx.spawn_in(window, async move |this, cx| {
+            let result = rx.await;
+            let _ = this.update_in(cx, |app, window, cx| match result {
+                Ok(Ok(Some(path))) => {
+                    app.save_to(with_extension_if_missing(path, "md"), window, cx)
+                }
+                Ok(Ok(None)) => {}
+                Ok(Err(e)) => app.show_error(format!("Kaydetme konumu alınamadı: {}", e), cx),
+                Err(_) => {}
+            });
+        })
+        .detach();
     }
 
-    fn handle_export_pdf(&mut self, _window: &mut Window, cx: &mut Context<Self>) {
-        let Some(path) = FileDialog::new()
-            .add_filter("PDF Belgesi", &["pdf"])
-            .set_title("PDF Olarak Kaydet")
-            .set_file_name("belge.pdf")
-            .save_file()
-        else {
-            return;
-        };
-        let path = with_extension_if_missing(path, "pdf");
-        let result = crate::export::pdf::markdown_to_pdf(&self.content).and_then(|bytes| {
-            std::fs::write(&path, bytes).map_err(|e| format!("Dosya yazılamadı: {}", e))
-        });
-        match result {
-            Ok(()) => message_info("PDF dosyası başarıyla kaydedildi."),
-            Err(e) => message_error(&format!("PDF dönüştürme hatası: {}", e)),
-        }
-        cx.notify();
+    fn handle_export_docx(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let content = self.content.clone();
+        let rx = cx.prompt_for_new_path(&default_directory(), Some("belge.docx"));
+        cx.spawn_in(window, async move |this, cx| {
+            let result = rx.await;
+            let _ = this.update_in(cx, |app, _window, cx| match result {
+                Ok(Ok(Some(path))) => {
+                    let path = with_extension_if_missing(path, "docx");
+                    match crate::export::docx::markdown_to_docx(&content).and_then(|bytes| {
+                        std::fs::write(&path, bytes)
+                            .map_err(|e| format!("Dosya yazılamadı: {}", e))
+                    }) {
+                        Ok(()) => app.show_info("DOCX dosyası başarıyla kaydedildi.", cx),
+                        Err(e) => app.show_error(format!("DOCX dönüştürme hatası: {}", e), cx),
+                    }
+                }
+                Ok(Ok(None)) => {}
+                Ok(Err(e)) => app.show_error(format!("Kaydetme konumu alınamadı: {}", e), cx),
+                Err(_) => {}
+            });
+        })
+        .detach();
+    }
+
+    fn handle_export_pdf(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let content = self.content.clone();
+        let rx = cx.prompt_for_new_path(&default_directory(), Some("belge.pdf"));
+        cx.spawn_in(window, async move |this, cx| {
+            let result = rx.await;
+            let _ = this.update_in(cx, |app, _window, cx| match result {
+                Ok(Ok(Some(path))) => {
+                    let path = with_extension_if_missing(path, "pdf");
+                    match crate::export::pdf::markdown_to_pdf(&content).and_then(|bytes| {
+                        std::fs::write(&path, bytes)
+                            .map_err(|e| format!("Dosya yazılamadı: {}", e))
+                    }) {
+                        Ok(()) => app.show_info("PDF dosyası başarıyla kaydedildi.", cx),
+                        Err(e) => app.show_error(format!("PDF dönüştürme hatası: {}", e), cx),
+                    }
+                }
+                Ok(Ok(None)) => {}
+                Ok(Err(e)) => app.show_error(format!("Kaydetme konumu alınamadı: {}", e), cx),
+                Err(_) => {}
+            });
+        })
+        .detach();
     }
 
     fn handle_register_assoc(&mut self, cx: &mut Context<Self>) {
@@ -629,6 +750,89 @@ impl MarkdownApp {
                                         .child(assoc_status),
                                 )
                             }),
+                    ),
+            )
+            .into_any_element()
+    }
+
+    fn dialog_modal(&self, cx: &mut Context<Self>, p: Palette) -> AnyElement {
+        let state = self.dialog.as_ref().expect("dialog_modal called without dialog");
+        let title_color = match state.level {
+            DialogLevel::Info => h(p.accent),
+            DialogLevel::Warning => h(p.accent_hover),
+            DialogLevel::Error => h(p.accent),
+        };
+
+        let yes_btn = self.tool_btn(
+            cx,
+            "btn-dialog-yes",
+            "icons/check-circle-2.svg",
+            if state.buttons == DialogButtons::YesNo { "Evet" } else { "Tamam" },
+            false,
+            true,
+            p,
+            |this, window, cx| this.dialog_yes(window, cx),
+        );
+        let no_btn = self.tool_btn(
+            cx,
+            "btn-dialog-no",
+            "icons/x.svg",
+            "Hayır",
+            false,
+            false,
+            p,
+            |this, _window, cx| this.close_dialog(cx),
+        );
+
+        let message = state.message.clone();
+        let title = state.title.clone();
+        let has_no = state.buttons == DialogButtons::YesNo;
+
+        div()
+            .absolute()
+            .inset_0()
+            .flex()
+            .items_center()
+            .justify_center()
+            .bg(hsla(0., 0., 0., 0.5))
+            .occlude()
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(|_this, _: &MouseDownEvent, _window, cx| cx.stop_propagation()),
+            )
+            .child(
+                div()
+                    .w(px(440.))
+                    .rounded(px(10.))
+                    .border_1()
+                    .border_color(h(p.border))
+                    .bg(h(p.bg_primary))
+                    .p(px(22.))
+                    .shadow_lg()
+                    .flex()
+                    .flex_col()
+                    .gap(px(14.))
+                    .child(
+                        div()
+                            .text_size(px(17.))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_color(title_color)
+                            .child(title),
+                    )
+                    .child(
+                        div()
+                            .text_size(px(13.))
+                            .text_color(h(p.text_primary))
+                            .child(message),
+                    )
+                    .child(
+                        div()
+                            .mt(px(4.))
+                            .flex()
+                            .justify_end()
+                            .gap(px(8.))
+                            .when(has_no, |el| el.child(no_btn))
+                            .child(yes_btn),
                     ),
             )
             .into_any_element()
@@ -906,7 +1110,10 @@ impl Render for MarkdownApp {
             .child(toolbar)
             .child(workspace)
             .child(statusbar)
-            .when(self.show_settings, |el| el.child(self.settings_modal(cx, p)))
+            .when(self.show_settings && self.dialog.is_none(), |el| {
+                el.child(self.settings_modal(cx, p))
+            })
+            .when(self.dialog.is_some(), |el| el.child(self.dialog_modal(cx, p)))
     }
 }
 
