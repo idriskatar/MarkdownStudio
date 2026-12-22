@@ -15,6 +15,7 @@ use gpui::{
 use gpui_component::Theme as GpuiTheme;
 use gpui_component::StyledExt;
 use gpui_component::scroll::ScrollableElement;
+use gpui_component::tooltip::Tooltip;
 use gpui_component::input::{
     Editor, EditorState, Input, InputEvent, InputState, Redo, Undo,
 };
@@ -782,6 +783,7 @@ impl MarkdownApp {
             .bg(bg)
             .text_color(fg)
             .hover(move |s| s.bg(hover_bg))
+            .tooltip(move |window, cx| Tooltip::new(tip).build(window, cx))
             .child(svg().path(icon).size(px(15.)).text_color(fg))
             .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| f(this, window, cx)))
             .into_any_element()
@@ -1350,7 +1352,6 @@ impl MarkdownApp {
             format!("{} B", file_size)
         };
         let stats = self.stats;
-        let save_label = if self.is_dirty { "Kaydet*" } else { "Kaydet" };
         let font_size = px(14. * self.font_scale);
 
         // ---------- Araç çubuğu: 4 grup ----------
@@ -1370,12 +1371,14 @@ impl MarkdownApp {
                 cx.notify();
             },
         );
-        let btn_save = self.tool_btn(
-            cx, "btn-save", "icons/save.svg", save_label, false, true, p,
+        let btn_save = self.tool_icon_btn(
+            cx, "btn-save", "icons/save.svg",
+            if self.is_dirty { "Kaydet* (Ctrl+S)" } else { "Kaydet (Ctrl+S)" },
+            self.is_dirty, p,
             |this, window, cx| this.handle_save(window, cx),
         );
-        let btn_save_as = self.tool_btn(
-            cx, "btn-save-as", "icons/file-down.svg", "Farklı Kaydet", false, false, p,
+        let btn_save_as = self.tool_icon_btn(
+            cx, "btn-save-as", "icons/save-as.svg", "Farklı Kaydet (Ctrl+Shift+S)", false, p,
             |this, window, cx| this.handle_save_as(window, cx),
         );
         let btn_undo = self.tool_icon_btn(
