@@ -7,13 +7,14 @@ use std::time::Duration;
 
 use gpui::prelude::*;
 use gpui::{
-    AnyElement, App, ClickEvent, Context, Entity, Focusable, FontWeight, Hsla, IntoElement,
-    KeyDownEvent, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, PathPromptOptions,
-    SharedString, Subscription, Window, WindowAppearance, div, hsla, px, relative, rgb, svg,
-    Pixels,
+    AnyElement, App, ClickEvent, Context, Entity, ExternalPaths, Focusable, FontWeight, Hsla,
+    IntoElement, KeyDownEvent, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent,
+    PathPromptOptions, SharedString, Subscription, Window, WindowAppearance, div, hsla, px,
+    relative, rgb, svg,
 };
 use gpui_component::Theme as GpuiTheme;
 use gpui_component::StyledExt;
+use gpui_component::scroll::ScrollableElement;
 use gpui_component::input::{
     Editor, EditorState, Input, InputEvent, InputState, Redo, Undo,
 };
@@ -580,7 +581,23 @@ impl MarkdownApp {
             self.save_to(path, window, cx);
             return;
         }
-        let rx = cx.prompt_for_new_path(&default_directory(), Some("belge.md"));
+        self.handle_save_as(window, cx);
+    }
+
+    fn handle_save_as(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let suggested = self
+            .file_path
+            .as_ref()
+            .and_then(|p| p.file_name())
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_else(|| "belge.md".to_string());
+        let start_dir = self
+            .file_path
+            .as_ref()
+            .and_then(|p| p.parent())
+            .map(|p| p.to_path_buf())
+            .unwrap_or_else(default_directory);
+        let rx = cx.prompt_for_new_path(&start_dir, Some(&suggested));
         cx.spawn_in(window, async move |this, cx| {
             let result = rx.await;
             let _ = this.update_in(cx, |app, window, cx| match result {
@@ -1319,12 +1336,6 @@ impl MarkdownApp {
         let theme_global = GpuiTheme::global(cx);
         let mono = theme_global.mono_font_family.clone();
 
-        let file_name = self
-            .file_path
-            .as_ref()
-            .and_then(|p| p.file_name())
-            .map(|n| n.to_string_lossy().into_owned())
-            .unwrap_or_else(|| "Adsız.md".to_string());
         let full_path = self
             .file_path
             .as_ref()
@@ -1362,6 +1373,10 @@ impl MarkdownApp {
         let btn_save = self.tool_btn(
             cx, "btn-save", "icons/save.svg", save_label, false, true, p,
             |this, window, cx| this.handle_save(window, cx),
+        );
+        let btn_save_as = self.tool_btn(
+            cx, "btn-save-as", "icons/file-down.svg", "Farklı Kaydet", false, false, p,
+            |this, window, cx| this.handle_save_as(window, cx),
         );
         let btn_undo = self.tool_icon_btn(
             cx, "btn-undo", "icons/undo-2.svg", "Geri al", false, p,
@@ -1448,9 +1463,9 @@ impl MarkdownApp {
             cx, "btn-find", "icons/search.svg", "Bul (Ctrl+F)", self.show_search, p,
             |this, window, cx| this.toggle_search(false, window, cx),
         );
-        let btn_replace = self.tool_btn(
+        let btn_replace = self.tool_icon_btn(
             cx, "btn-replace", "icons/replace.svg", "Bul ve Değiştir (Ctrl+H)",
-            self.show_search && self.replace_mode, false, p,
+            self.show_search && self.replace_mode, p,
             |this, window, cx| this.toggle_search(true, window, cx),
         );
 
@@ -1505,17 +1520,9 @@ impl MarkdownApp {
                     .child(btn_open)
                     .child(btn_recent)
                     .child(btn_save)
+                    .child(btn_save_as)
                     .child(btn_undo)
                     .child(btn_redo)
-                    .child(
-                        div()
-                            .max_w(px(160.))
-                            .overflow_hidden()
-                            .whitespace_nowrap()
-                            .text_size(px(12.))
-                            .text_color(h(p.text_secondary))
-                            .child(file_name),
-                    )
                     .when(self.show_recent, |el| el.child(self.recent_popup(cx, p))),
             )
             .child(
@@ -1613,21 +1620,26 @@ impl MarkdownApp {
         }
         if show_preview {
             let preview = div()
+                .id("preview-scroll")
                 .flex_1()
                 .min_w(px(0.))
                 .h_full()
-                .flex()
-                .justify_center()
-                .px(px(32.))
-                .py(px(24.))
+                .overflow_y_scrollbar()
                 .bg(h(p.bg_primary))
                 .child(
                     div()
                         .w_full()
-                        .max_w(px(860.))
-                        .h_full()
-                        .paddings(px(20.)) // Scrollbar için padding
-                        .child(self.preview_doc.element()),
+                        .flex()
+                        .justify_center()
+                        .px(px(32.))
+                        .py(px(24.))
+                        .child(
+                            div()
+                                .w_full()
+                                .max_w(px(860.))
+                                .paddings(px(20.))
+                                .child(self.preview_doc.element(&p, self.font_scale)),
+                        ),
                 );
             workspace = workspace.child(preview);
         }
@@ -1690,13 +1702,20 @@ impl MarkdownApp {
                     }
                 }),
             )
+            .on_drop(cx.listener(|this, paths: &ExternalPaths, window, cx| {
+                if let Some(path) = paths.paths().first() {
+                    this.open_file_from_path(path.clone(), window, cx);
+                }
+            }))
             .on_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
                 let k = event.keystroke.key.as_str();
                 let ctrl = event.keystroke.modifiers.control || event.keystroke.modifiers.platform;
+                let shift = event.keystroke.modifiers.shift;
                 if ctrl {
                     match k {
                         "f" => { this.toggle_search(false, window, cx); return; }
                         "h" => { this.toggle_search(true, window, cx); return; }
+                        "s" if shift => { this.handle_save_as(window, cx); return; }
                         "s" => { this.handle_save(window, cx); return; }
                         "o" => { this.handle_open(window, cx); return; }
                         "n" => { this.handle_new(window, cx); return; }
