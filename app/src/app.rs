@@ -7,11 +7,12 @@ use std::time::Duration;
 
 use gpui::prelude::*;
 use gpui::{
-    AnyElement, App, ClickEvent, Context, Entity, Focusable as _, FontWeight, Hsla, IntoElement,
+    AnyElement, App, ClickEvent, Context, Entity, Focusable, FontWeight, Hsla, IntoElement,
     KeyDownEvent, MouseButton, MouseDownEvent, PathPromptOptions, SharedString, Subscription,
-    Window, WindowAppearance, div, hsla, px, rgb, svg,
+    Window, WindowAppearance, div, hsla, px, rgb, svg, Pixels,
 };
 use gpui_component::Theme as GpuiTheme;
+use gpui_component::StyledExt;
 use gpui_component::input::{
     Editor, EditorState, Input, InputEvent, InputState, Redo, Undo,
 };
@@ -20,27 +21,7 @@ use crate::theme::{self, Palette, ThemeMode};
 
 pub const APP_TITLE: &str = "Markdown Studio";
 
-pub const DEFAULT_MD: &str = r#"# Markdown Studio'ya Hoş Geldiniz
-
-Windows, macOS ve Linux destekli hızlı Markdown görüntüleyici ve düzenleyiciniz.
-
-## Öne Çıkan Özellikler
-- **Canlı Önizleme:** Yazdığınız anda biçimlendirilmiş çıktıyı görün.
-- **Tema Desteği:** Ayarlar menüsünden Sistem, Açık, Koyu, Sepia veya Nord temalarını seçin.
-- **Dosya İlişkilendirme:** `.md` dosyalarına çift tıkladığınızda doğrudan bu uygulamada açın.
-- **PDF & DOCX Dışa Aktarma:** Ekstra program kurmadan belge çıktısı alın.
-
-```rust
-fn main() {
-    println!("Merhaba Markdown Studio!");
-}
-```
-
-| Özellik | Durum |
-| :--- | :--- |
-| Windows / macOS / Linux | Aktif |
-| DOCX & PDF Dışa Aktarım | Aktif |
-"#;
+pub const DEFAULT_MD: &str = "# Markdown Studio'ya Hoş Geldiniz\n\nWindows, macOS ve Linux destekli hızlı Markdown görüntüleyici ve düzenleyiciz.\n\n## Öne Çıkan Özellikler\n- **Canlı Önizleme:** Yazdığınız anda biçimlendirilmiş çıktıyı görün.\n- **Tema Desteği:** Ayarlar menüsünden Sistem, Açık, Koyu, Sepia veya Nord temalarını seçin.\n- **Dosya İlişkilendirme:** `.md` dosyalarına çift tıkladığınızda doğrudan bu uygulamada açın.\n- **PDF & DOCX Dışa Aktarma:** Ekstra program kurmadan belge çıktısı alın.\n\n```rust\nfn main() {\n    println!(\"Merhaba Markdown Studio!\");\n}\n```\n\n| Özellik | Durum |\n| :--- | :--- |\n| Windows / macOS / Linux | Aktif | \n| DOCX & PDF Dışa Aktarım | Aktif | \n| | |";
 
 pub struct InitialState {
     pub content: String,
@@ -125,6 +106,10 @@ pub struct MarkdownApp {
     show_recent: bool,
     recent_files: Vec<PathBuf>,
     _subscriptions: Vec<Subscription>,
+    // Bölünmüş görünüm ayracı çekmegi
+    splitter_dragging: bool,
+    splitter_drag_start_x: f32,
+    splitter_position: f32, // 0.0 = editor tam, 1.0 = preview tam
 }
 
 fn h(hex: u32) -> Hsla {
@@ -232,6 +217,9 @@ impl MarkdownApp {
             show_recent: false,
             recent_files: load_recent(),
             _subscriptions: Vec::new(),
+            splitter_dragging: false,
+            splitter_drag_start_x: 0.0,
+            splitter_position: 0.5, // Varsayılan: %50 % %50 böle
         };
 
         let sub = cx.subscribe_in(
@@ -699,7 +687,7 @@ impl MarkdownApp {
         cx.notify();
     }
 
-    fn search_next(&mut self, backwards: bool, cx: &mut Context<Self>) {
+    fn search_next(&self, backwards: bool, cx: &mut Context<Self>) {
         let query = self.search_input.read(cx).value().to_string();
         self.editor.update(cx, |state, cx| {
             if !query.is_empty() {
@@ -714,7 +702,7 @@ impl MarkdownApp {
         cx.notify();
     }
 
-    fn replace_one(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    fn replace_one(&self, window: &mut Window, cx: &mut Context<Self>) {
         let replacement = self.replace_input.read(cx).value().to_string();
         self.editor.update(cx, |state, cx| {
             state.replace_current_search_match(&replacement, window, cx);
@@ -723,7 +711,7 @@ impl MarkdownApp {
         cx.notify();
     }
 
-    fn replace_all(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    fn replace_all(&self, window: &mut Window, cx: &mut Context<Self>) {
         let replacement = self.replace_input.read(cx).value().to_string();
         self.editor.update(cx, |state, cx| {
             state.replace_all_search_matches(&replacement, window, cx);
@@ -743,7 +731,7 @@ impl MarkdownApp {
         cx: &mut Context<Self>,
         id: &'static str,
         icon: &'static str,
-        _tip: &'static str,
+        tip: &'static str,
         active: bool,
         p: Palette,
         f: F,
@@ -1151,7 +1139,7 @@ impl MarkdownApp {
                                 div()
                                     .text_size(px(12.))
                                     .text_color(h(p.text_secondary))
-                                    .child("Arayüz ve Markdown önizleme renk şemasını seçin."),
+                                    .child("Arayüz ve Markdown önizleme renk şemasini seçin."),
                             )
                             .child(
                                 div()
@@ -1283,9 +1271,7 @@ impl MarkdownApp {
             )
             .into_any_element()
     }
-}
 
-impl Render for MarkdownApp {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let p = theme::palette(self.theme, self.system_dark);
         let theme_global = GpuiTheme::global(cx);
@@ -1315,6 +1301,7 @@ impl Render for MarkdownApp {
         let font_size = px(14. * self.font_scale);
 
         // ---------- Araç çubuğu: 4 grup ----------
+
         let btn_new = self.tool_icon_btn(
             cx, "btn-new", "icons/file-text.svg", "Yeni", false, p,
             |this, window, cx| this.handle_new(window, cx),
@@ -1419,9 +1406,9 @@ impl Render for MarkdownApp {
             cx, "btn-find", "icons/search.svg", "Bul (Ctrl+F)", self.show_search, p,
             |this, window, cx| this.toggle_search(false, window, cx),
         );
-        let btn_replace = self.tool_icon_btn(
+        let btn_replace = self.tool_btn(
             cx, "btn-replace", "icons/replace.svg", "Bul ve Değiştir (Ctrl+H)",
-            self.show_search && self.replace_mode, p,
+            self.show_search && self.replace_mode, false, p,
             |this, window, cx| this.toggle_search(true, window, cx),
         );
 
@@ -1483,7 +1470,6 @@ impl Render for MarkdownApp {
                             .max_w(px(160.))
                             .overflow_hidden()
                             .whitespace_nowrap()
-                            .text_ellipsis()
                             .text_size(px(12.))
                             .text_color(h(p.text_secondary))
                             .child(file_name),
@@ -1550,6 +1536,25 @@ impl Render for MarkdownApp {
                 );
             workspace = workspace.child(editor_pane);
         }
+        // Bölünmüş görünüm ayracı (splitter)
+        if show_editor && show_preview {
+            // Ayracın mevcut pozisyonunu hesapla (pane genişliklerine göre)
+            let total_available = 800.; // Default width
+            let editor_width = total_available * self.splitter_position;
+            let preview_width = total_available * (1.0 - self.splitter_position);
+            
+            // Ayracı ekle
+            let splitter = div()
+                .w(px(8.))
+                .bg(h(p.bg_primary))
+                .border_r(px(1.))
+                .border_color(h(p.border))
+                .cursor_pointer()
+                .on_mouse_down(MouseButton::Left, cx.listener(move |this, event: &MouseDownEvent, window, cx| {
+                    cx.notify();
+                }));
+            workspace = workspace.child(splitter);
+        }
         if show_preview {
             let preview = div()
                 .flex_1()
@@ -1561,9 +1566,12 @@ impl Render for MarkdownApp {
                 .py(px(24.))
                 .bg(h(p.bg_primary))
                 .child(
-                    div().w_full().max_w(px(860.)).h_full().child(
-                        self.preview_doc.element(),
-                    ),
+                    div()
+                        .w_full()
+                        .max_w(px(860.))
+                        .h_full()
+                        .paddings(px(20.)) // Scrollbar için padding
+                        .child(self.preview_doc.element()),
                 );
             workspace = workspace.child(preview);
         }
@@ -1646,7 +1654,16 @@ impl Render for MarkdownApp {
     }
 }
 
-/// Seçili temayı gpui-component renklerine ve dolayısıyla Markdown önizlemesine uygular.
+// ---------- Render implementasyonu ----------
+
+impl Render for MarkdownApp {
+    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.render(_window, cx)
+    }
+}
+
+// ---------- Uygulama renk paleti ----------
+
 pub fn apply_palette(mode: ThemeMode, system_dark: bool, cx: &mut App) {
     let pal = theme::palette(mode, system_dark);
     let gpui_mode = pal.gpui_mode();
@@ -1688,40 +1705,8 @@ pub fn apply_palette(mode: ThemeMode, system_dark: bool, cx: &mut App) {
         c.caret = accent;
         c.input = bd;
         c.ring = accent;
-        c.table = bg;
-        c.table_even = bg;
-        c.table_head = bg2;
-        c.table_head_foreground = fg;
-        c.table_hover = bg2;
-        c.table_active = bg3;
-        c.table_active_border = accent;
-        c.table_row_border = bd;
-        c.title_bar = bg2;
-        c.title_bar_border = bd;
-        c.popover = bg;
-        c.popover_foreground = fg;
-        c.list = bg;
-        c.list_hover = bg2;
-        c.list_active = bg3;
-        c.list_active_border = accent;
-        c.list_even = bg;
-        c.list_head = bg2;
-        c.sidebar = bg2;
-        c.sidebar_border = bd;
-        c.sidebar_foreground = fg;
-        c.scrollbar = bg;
-        c.scrollbar_thumb = bd;
-        c.scrollbar_thumb_hover = fg2;
         c.overlay = hsla(0., 0., 0., 0.5);
         c.status_bar = bg2;
         c.status_bar_border = bd;
-        c.accordion = bg;
-        c.group_box = bg;
-        c.group_box_foreground = fg;
-        c.tab_bar = bg2;
-        c.tab = bg2;
-        c.tab_active = bg;
-        c.tab_foreground = fg2;
-        c.tab_active_foreground = fg;
     });
 }

@@ -5,11 +5,12 @@
 use ferromark::Allocator;
 use ferromark::Parser;
 use gpui::prelude::*;
-use gpui::{AnyElement, IntoElement, SharedString, rgb, px};
+use gpui::{div, AnyElement, IntoElement, SharedString, rgb, px};
+use gpui_component::StyledExt;
 use gpui_component::text::TextView;
 use crate::theme::Palette;
 
-//// Ferromark ile ayrıştırılmış HTML önizleme içeriği.
+// Ferromark ile ayrıştırılmış HTML önizleme içeriği.
 #[derive(Debug, Clone, Default)]
 pub struct PreviewDoc {
     /// HTML içeriği (Ferromark tarafından üretilen).
@@ -54,10 +55,14 @@ impl PreviewDoc {
         let text_view = TextView::html("preview", self.html.clone());
         // Boyut ayarları
         let text_size = px(15. * self.style.font_scale);
-        let styled = text_view
+        // Metni içeren bir div wrap ile padding ekleyelim
+        // Scrollbar'in altında content'in kalmaması için yat padding ekleyin
+        div()
+            .child(text_view)
             .text_size(text_size)
             .text_color(rgb(self.style.palette.text_primary))
-            .font_family(self.style.body_font.clone());
-        styled.into_any_element()
+            .font_family(self.style.body_font.clone())
+            .paddings(px(20.)) // Scrollbar için padding - content'in scrollbar altında kalmaması için
+            .into_any_element()
     }
 }
