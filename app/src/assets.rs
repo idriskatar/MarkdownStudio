@@ -25,16 +25,33 @@ macro_rules! icon_assets {
 }
 
 icon_assets!(
+    "arrow-down.svg",
+    "arrow-up.svg",
     "check-circle-2.svg",
+    "chevron-down.svg",
     "columns.svg",
+    "copy.svg",
     "edit-3.svg",
     "eye.svg",
+    "file-code.svg",
     "file-down.svg",
     "file-text.svg",
     "folder-open.svg",
+    "history.svg",
+    "list-ordered.svg",
+    "maximize-2.svg",
+    "minus.svg",
+    "moon.svg",
+    "plus.svg",
     "printer.svg",
+    "redo-2.svg",
+    "replace.svg",
     "save.svg",
+    "search.svg",
     "settings.svg",
+    "sun.svg",
+    "undo-2.svg",
+    "wrap-text.svg",
     "x.svg",
 );
 

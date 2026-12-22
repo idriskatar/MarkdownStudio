@@ -82,14 +82,14 @@ fn main() {
         let system_dark = is_dark_appearance(cx.window_appearance());
         apply_palette(theme_mode, system_dark, cx);
 
-        let bounds = Bounds::centered(None, size(px(1200.), px(800.)), cx);
+        let bounds = Bounds::centered(None, size(px(1440.), px(880.)), cx);
         let options = WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(bounds)),
             titlebar: Some(TitlebarOptions {
                 title: Some(initial_title.clone().into()),
                 ..Default::default()
             }),
-            window_min_size: Some(size(px(680.), px(440.))),
+            window_min_size: Some(size(px(900.), px(500.))),
             app_id: Some("markdown-studio".into()),
             #[cfg(target_os = "linux")]
             icon: assets::window_icon(),
