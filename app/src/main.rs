@@ -5,6 +5,7 @@ mod assets;
 mod export;
 mod file_assoc;
 mod ipc;
+mod preview;
 mod settings;
 mod theme;
 

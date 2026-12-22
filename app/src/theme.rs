@@ -50,7 +50,7 @@ impl ThemeMode {
     }
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Default, PartialEq, Eq, Debug)]
 pub struct Palette {
     pub bg_primary: u32,
     pub bg_secondary: u32,

@@ -15,8 +15,7 @@ use gpui_component::Theme as GpuiTheme;
 use gpui_component::input::{
     Editor, EditorState, Input, InputEvent, InputState, Redo, Undo,
 };
-use gpui_component::text::TextView;
-
+use crate::preview::PreviewDoc;
 use crate::theme::{self, Palette, ThemeMode};
 
 pub const APP_TITLE: &str = "Markdown Studio";
@@ -99,7 +98,7 @@ struct TextStats {
 
 pub struct MarkdownApp {
     content: String,
-    preview_content: SharedString,
+    preview_doc: PreviewDoc,
     preview_gen: u64,
     stats_gen: u64,
     stats: TextStats,
@@ -194,10 +193,14 @@ impl MarkdownApp {
         let search_input = cx.new(|cx| InputState::new(window, cx).placeholder("Bul..."));
         let replace_input = cx.new(|cx| InputState::new(window, cx).placeholder("Değiştir..."));
 
+        let system_dark = is_dark_appearance(window.appearance());
+        let p = theme::palette(initial.theme, system_dark);
+        let theme_global = GpuiTheme::global(cx);
+        let mono = theme_global.mono_font_family.clone();
         let stats = compute_stats(&initial.content, 1, 1);
         let mut app = Self {
             content: initial.content.clone(),
-            preview_content: initial.content.into(),
+            preview_doc: PreviewDoc::parse(&initial.content, &p, 1.0, theme_global.font_family.clone(), mono.clone()),
             preview_gen: 0,
             stats_gen: 0,
             stats,
@@ -365,8 +368,10 @@ impl MarkdownApp {
                 .await;
             let _ = this.update_in(cx, |app, _window, cx| {
                 let content = app.content.clone();
+                let p = theme::palette(app.theme, app.system_dark);
+                let theme_global = GpuiTheme::global(cx);
                 if app.preview_gen == preview_gen {
-                    app.preview_content = content.clone().into();
+                    app.preview_doc = PreviewDoc::parse(&content, &p, app.font_scale, theme_global.font_family.clone(), theme_global.mono_font_family.clone());
                 }
                 if app.stats_gen == stats_gen {
                     app.stats = compute_stats(
@@ -497,7 +502,9 @@ impl MarkdownApp {
         self.editor
             .update(cx, |state, cx| state.set_value(text.clone(), window, cx));
         self.content = text.clone();
-        self.preview_content = text.clone().into();
+        let p = theme::palette(self.theme, self.system_dark);
+        let theme_global = GpuiTheme::global(cx);
+        self.preview_doc = PreviewDoc::parse(&text, &p, self.font_scale, theme_global.font_family.clone(), theme_global.mono_font_family.clone());
         self.preview_gen = self.preview_gen.wrapping_add(1);
         self.stats = compute_stats(&text, 1, 1);
         self.stats_gen = self.stats_gen.wrapping_add(1);
@@ -1281,7 +1288,8 @@ impl MarkdownApp {
 impl Render for MarkdownApp {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let p = theme::palette(self.theme, self.system_dark);
-        let mono = GpuiTheme::global(cx).mono_font_family.clone();
+        let theme_global = GpuiTheme::global(cx);
+        let mono = theme_global.mono_font_family.clone();
 
         let file_name = self
             .file_path
@@ -1305,7 +1313,6 @@ impl Render for MarkdownApp {
         let stats = self.stats;
         let save_label = if self.is_dirty { "Kaydet*" } else { "Kaydet" };
         let font_size = px(14. * self.font_scale);
-        let preview_font_size = px(15. * self.font_scale);
 
         // ---------- Araç çubuğu: 4 grup ----------
         let btn_new = self.tool_icon_btn(
@@ -1555,19 +1562,7 @@ impl Render for MarkdownApp {
                 .bg(h(p.bg_primary))
                 .child(
                     div().w_full().max_w(px(860.)).h_full().child(
-                        TextView::markdown("preview", self.preview_content.clone())
-                            .scrollable(true)
-                            .selectable(true)
-                            .text_size(preview_font_size)
-                            .on_link_click(|url: &SharedString, _event, _window, cx| {
-                                let href = url.to_string();
-                                if href.starts_with("http://")
-                                    || href.starts_with("https://")
-                                    || href.starts_with("mailto:")
-                                {
-                                    cx.open_url(&href);
-                                }
-                            }),
+                        self.preview_doc.element(),
                     ),
                 );
             workspace = workspace.child(preview);
