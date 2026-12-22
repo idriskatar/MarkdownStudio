@@ -67,7 +67,15 @@ Independent native Markdown-to-HTML benchmark (Ferromark suite, 57 documents 37 
 | cmark / cmark-gfm | C | ~0.41x / ~0.38x | Reference CommonMark / GFM C implementations |
 | markdown-rs | Rust | ~0.02x | CommonMark spec-compliant AST, much slower |
 
-Practical takeaway: for a Markdown editor/export tool, **`pulldown-cmark` is already near the top of the speed ranking** while being simple and stable. Switching to Ferromark would give roughly 2.3x faster parsing, but parsing is only a small fraction of total DOCX/PDF export time (document generation dominates), so the real-world gain is small.
+Measured locally on the same Windows x86-64 machine (release build, 0.29 MB Markdown sample, 61,500 events):
+
+| Stage | Time | Throughput |
+|-------|------|------------|
+| `pulldown-cmark` parse only | **2.92 ms** | ~99 MB/s |
+| Full DOCX export (parse + Word XML + zip) | 96.8 ms | ~3 MB/s |
+| Full PDF export (parse + layout + embedded font) | 252.9 ms | ~1 MB/s |
+
+Practical takeaway: for a Markdown editor/export tool, **`pulldown-cmark` is already near the top of the speed ranking** while being simple and stable. Switching to Ferromark would cut parsing from ~2.9 ms to ~1.2 ms, i.e. under 2% of total export time - document generation dominates, so the real-world gain is negligible.
 
 ## Installers (v1.0.3)
 
