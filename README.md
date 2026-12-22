@@ -7,7 +7,8 @@ A fast, lightweight, cross-platform Markdown viewer and editor written entirely 
 ## Features
 
 - **Native GPUI UI:** Direct native rendering for maximum startup speed
-- **Split / Editor / Preview modes:** Flexible workspace layout
+- **Split / Editor / Preview modes:** Flexible workspace layout with draggable split divider
+- **Fast Ferromark preview:** `ferromark 4.1.0` HTML rendering with scroll padding
 - **5 themes:** System / Light / Dark / Sepia / Nord + quick Light/Dark toggle
 - **Live find & replace:** In-editor match highlighting, next/previous, case sensitivity, replace one / replace all
 - **Line numbers, soft wrap, font scaling** and focus (zen) mode
@@ -17,13 +18,13 @@ A fast, lightweight, cross-platform Markdown viewer and editor written entirely 
 - **CLI file argument:** `markdown-studio path/to/file.md`
 - **File association:** `.md`, `.markdown`, `.mdown`, `.mkd` + recent files menu
 - **Unsaved-changes protection:** `●` indicator in the window title + confirmation on close
-- **Status bar:** cursor line/column, file size, save state, cached word/character count
-- **Settings modal:** theme selection and file-association registration
+- **Status bar:** cursor line/column, file size, save state, cached word/character count, and app version
+- **Settings & About modal:** theme selection, file-association registration, developer/version/license info
 - **Welcome content:** `DEFAULT_MD` shown on first launch
 
 ## Quick start guide
 
-1. **Install** your platform's installer from the [Releases](https://github.com/idriskatar/MarkdownStudio/releases/tag/v1.2.0) page (one file, double-click / `dpkg -i`).
+1. **Install** your platform's installer from the [Releases](https://github.com/idriskatar/MarkdownStudio/releases/tag/v1.4.0) page (one file, double-click / `dpkg -i`).
 2. **Launch** Markdown Studio. On first run you see the welcome document in **Split** mode: raw Markdown with line numbers on the left, live formatted preview on the right.
 3. **Write or open:**
    - Click **Yeni** for a blank document, or **Aç** to pick a file.
@@ -71,7 +72,7 @@ For comparison, a typical Electron app needs ~1.5-3 s and a webview-based Tauri 
 
 ### Markdown parsing: fastest tools and alternatives
 
-Our export pipeline uses `pulldown-cmark 0.13` (streaming CommonMark event parser); the on-screen preview uses `markdown-rs` inside gpui-component's `TextView::markdown`.
+Our export pipeline uses `pulldown-cmark 0.13` (streaming CommonMark event parser); the on-screen preview uses `ferromark 4.1.0` (migrated from `markdown-rs` in v1.3.0) rendered via gpui-component's `TextView::html`.
 
 Independent native Markdown-to-HTML benchmark (Ferromark suite, 57 documents 37 B - 114 KB, Linux x86-64, 2026-10-01). Values show throughput **relative to our `pulldown-cmark`** (1.00x = baseline; higher = faster):
 
@@ -94,21 +95,21 @@ Measured locally on the same Windows x86-64 machine (release build, 0.29 MB Mark
 | Full DOCX export (parse + Word XML + zip) | 96.8 ms | ~3 MB/s |
 | Full PDF export (parse + layout + embedded font) | 252.9 ms | ~1 MB/s |
 
-Parsing is under 3% of total export time, so export stays on `pulldown-cmark`. The preview path (`markdown-rs`) is the slow one on very large files; a future migration to Ferromark with a custom GPUI renderer is planned.
+Parsing is under 3% of total export time, so export stays on `pulldown-cmark`. The preview path migrated from `markdown-rs` to `ferromark 4.1.0` in v1.3.0.
 
-## Installers (v1.2.0)
+## Installers (v1.4.0)
 
 GitHub Actions builds native installers for every platform and attaches them to the **Releases** page - no manual upload needed.
 
 | Platform | Installer | Install |
 |----------|-----------|---------|
-| Windows | `markdown-studio-1.2.0-windows-x64-setup.exe` | Double-click -> Next -> Install (per-user, adds Start Menu + Desktop shortcuts, file associations) |
-| Windows | `markdown-studio-1.2.0-x86_64.msi` | Double-click MSI installer |
-| Linux (Debian/Ubuntu) | `markdown-studio_1.2.0-1_amd64.deb` | `sudo dpkg -i markdown-studio_1.2.0-1_amd64.deb` |
-| macOS (Apple Silicon) | `markdown-studio-1.2.0-macos-aarch64.dmg` | Open -> drag to Applications |
-| macOS (Apple Silicon) | `markdown-studio-1.2.0-macos-aarch64.pkg` | Double-click PKG installer |
+| Windows | `markdown-studio-1.4.0-windows-x64-setup.exe` | Double-click -> Next -> Install (per-user, adds Start Menu + Desktop shortcuts, file associations) |
+| Windows | `markdown-studio-1.4.0-x86_64.msi` | Double-click MSI installer |
+| Linux (Debian/Ubuntu) | `markdown-studio_1.4.0-1_amd64.deb` | `sudo dpkg -i markdown-studio_1.4.0-1_amd64.deb` |
+| macOS (Apple Silicon) | `markdown-studio-1.4.0-macos-aarch64.dmg` | Open -> drag to Applications |
+| macOS (Apple Silicon) | `markdown-studio-1.4.0-macos-aarch64.pkg` | Double-click PKG installer |
 
-Download: **https://github.com/idriskatar/MarkdownStudio/releases/tag/v1.2.0**
+Download: **https://github.com/idriskatar/MarkdownStudio/releases/tag/v1.4.0**
 
 ## Building from source
 
@@ -129,7 +130,7 @@ cargo build --release --manifest-path app/Cargo.toml
 ```
 MarkdownStudio/
 |- app/                       # Rust + GPUI application (the entire app)
-|  |- src/                    # main.rs, app.rs, theme.rs, ipc.rs,
+|  |- src/                    # main.rs, app.rs, preview.rs, theme.rs, ipc.rs,
 |  |                          # settings.rs, file_assoc.rs, export/*
 |  |- assets/icons/           # App icons (.ico/.icns/.png + SVG toolbar icons)
 |  |- assets/screenshots/     # README screenshots
@@ -147,7 +148,7 @@ MarkdownStudio/
 ## Technologies
 
 - **GPUI 0.3.0 + gpui-component 1.1.0** - native UI, no webview
-- **markdown-rs** - live preview AST (gpui-component `TextView::markdown`)
+- **ferromark 4.1.0** - fast live Markdown-to-HTML preview (`gpui-component` `TextView::html`)
 - **pulldown-cmark 0.13** - Markdown parsing for DOCX/PDF export
 - **docx-rs 0.4.22** - DOCX generation
 - **printpdf 0.14.0** - PDF generation

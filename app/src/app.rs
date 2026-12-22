@@ -8,8 +8,9 @@ use std::time::Duration;
 use gpui::prelude::*;
 use gpui::{
     AnyElement, App, ClickEvent, Context, Entity, Focusable, FontWeight, Hsla, IntoElement,
-    KeyDownEvent, MouseButton, MouseDownEvent, PathPromptOptions, SharedString, Subscription,
-    Window, WindowAppearance, div, hsla, px, rgb, svg, Pixels,
+    KeyDownEvent, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, PathPromptOptions,
+    SharedString, Subscription, Window, WindowAppearance, div, hsla, px, relative, rgb, svg,
+    Pixels,
 };
 use gpui_component::Theme as GpuiTheme;
 use gpui_component::StyledExt;
@@ -980,7 +981,7 @@ impl MarkdownApp {
             .child(self.tool_icon_btn(
                 cx,
                 "btn-search-case",
-                "file-text.svg",
+                "icons/file-text.svg",
                 "Büyük/küçük harf",
                 !self.search_case_insensitive,
                 p,
@@ -999,7 +1000,7 @@ impl MarkdownApp {
             .child(self.tool_icon_btn(
                 cx,
                 "btn-search-prev",
-                "arrow-up.svg",
+                "icons/arrow-up.svg",
                 "Önceki",
                 false,
                 p,
@@ -1008,7 +1009,7 @@ impl MarkdownApp {
             .child(self.tool_icon_btn(
                 cx,
                 "btn-search-next",
-                "arrow-down.svg",
+                "icons/arrow-down.svg",
                 "Sonraki",
                 false,
                 p,
@@ -1018,7 +1019,7 @@ impl MarkdownApp {
                 el.child(self.tool_icon_btn(
                     cx,
                     "btn-replace-one",
-                    "replace.svg",
+                    "icons/replace.svg",
                     "Değiştir",
                     false,
                     p,
@@ -1027,7 +1028,7 @@ impl MarkdownApp {
                 .child(self.tool_icon_btn(
                     cx,
                     "btn-replace-all",
-                    "check-circle-2.svg",
+                    "icons/check-circle-2.svg",
                     "Tümünü Değiştir",
                     false,
                     p,
@@ -1037,7 +1038,7 @@ impl MarkdownApp {
             .child(self.tool_icon_btn(
                 cx,
                 "btn-search-close",
-                "x.svg",
+                "icons/x.svg",
                 "Kapat",
                 false,
                 p,
@@ -1078,6 +1079,13 @@ impl MarkdownApp {
         );
 
         let assoc_status = self.assoc_status.clone();
+        let platform_name = match std::env::consts::OS {
+            "windows" => "Windows",
+            "macos" => "macOS",
+            "linux" => "Linux",
+            other => other,
+        };
+        let version_text = format!("Markdown Studio v{}", env!("CARGO_PKG_VERSION"));
 
         div()
             .absolute()
@@ -1184,6 +1192,40 @@ impl MarkdownApp {
                                         .child(assoc_status),
                                 )
                             }),
+                    )
+                    .child(
+                        div()
+                            .mt(px(18.))
+                            .pt(px(14.))
+                            .border_t(px(1.))
+                            .border_color(h(p.border))
+                            .flex()
+                            .flex_col()
+                            .gap(px(4.))
+                            .child(
+                                div()
+                                    .text_size(px(14.))
+                                    .font_weight(FontWeight::SEMIBOLD)
+                                    .child("Hakkında"),
+                            )
+                            .child(
+                                div()
+                                    .text_size(px(12.))
+                                    .text_color(h(p.text_primary))
+                                    .child(version_text),
+                            )
+                            .child(
+                                div()
+                                    .text_size(px(12.))
+                                    .text_color(h(p.text_secondary))
+                                    .child("Geliştirici: İdris KATAR"),
+                            )
+                            .child(
+                                div()
+                                    .text_size(px(12.))
+                                    .text_color(h(p.text_secondary))
+                                    .child(format!("Platform: {} • Lisans: MIT", platform_name)),
+                            ),
                     ),
             )
             .into_any_element()
@@ -1510,15 +1552,21 @@ impl MarkdownApp {
 
         let mut workspace = div().flex().flex_1().min_h(px(0.)).overflow_hidden();
         if show_editor {
-            let editor_pane = div()
-                .flex_1()
+            let mut editor_pane = div()
                 .min_w(px(0.))
                 .h_full()
                 .flex()
-                .flex_col()
-                .when(show_preview, |el| {
-                    el.border_r(px(1.)).border_color(h(p.border))
-                })
+                .flex_col();
+            if show_preview {
+                editor_pane = editor_pane
+                    .w(relative(self.splitter_position))
+                    .flex_none()
+                    .border_r(px(1.))
+                    .border_color(h(p.border));
+            } else {
+                editor_pane = editor_pane.flex_1();
+            }
+            let editor_pane = editor_pane
                 .child(
                     div()
                         .size_full()
@@ -1538,21 +1586,29 @@ impl MarkdownApp {
         }
         // Bölünmüş görünüm ayracı (splitter)
         if show_editor && show_preview {
-            // Ayracın mevcut pozisyonunu hesapla (pane genişliklerine göre)
-            let total_available = 800.; // Default width
-            let editor_width = total_available * self.splitter_position;
-            let preview_width = total_available * (1.0 - self.splitter_position);
-            
-            // Ayracı ekle
+            let splitter_bg = if self.splitter_dragging {
+                h(p.accent).opacity(0.4)
+            } else {
+                h(p.bg_secondary)
+            };
             let splitter = div()
+                .id("split-divider")
                 .w(px(8.))
-                .bg(h(p.bg_primary))
+                .flex_none()
+                .h_full()
+                .bg(splitter_bg)
                 .border_r(px(1.))
                 .border_color(h(p.border))
-                .cursor_pointer()
-                .on_mouse_down(MouseButton::Left, cx.listener(move |this, event: &MouseDownEvent, window, cx| {
-                    cx.notify();
-                }));
+                .cursor_col_resize()
+                .hover(|s| s.bg(h(p.bg_tertiary)))
+                .on_mouse_down(
+                    MouseButton::Left,
+                    cx.listener(|this, event: &MouseDownEvent, _window, cx| {
+                        this.splitter_dragging = true;
+                        this.splitter_drag_start_x = f32::from(event.position.x);
+                        cx.notify();
+                    }),
+                );
             workspace = workspace.child(splitter);
         }
         if show_preview {
@@ -1607,7 +1663,8 @@ impl MarkdownApp {
                     .child(format!("Satır {}, Sütun {}", stats.line, stats.col))
                     .child(size_label)
                     .child(if self.is_dirty { "Kaydedilmedi" } else { "Kaydedildi" })
-                    .child(format!("{} kelime • {} karakter", stats.words, stats.chars)),
+                    .child(format!("{} kelime • {} karakter", stats.words, stats.chars))
+                    .child(format!("Markdown Studio v{}", env!("CARGO_PKG_VERSION"))),
             );
 
         div()
@@ -1616,6 +1673,23 @@ impl MarkdownApp {
             .flex_col()
             .bg(h(p.bg_primary))
             .text_color(h(p.text_primary))
+            .on_mouse_move(cx.listener(|this, event: &MouseMoveEvent, window, cx| {
+                if this.splitter_dragging {
+                    let total_w = f32::from(window.viewport_size().width).max(1.0);
+                    let pos_x = f32::from(event.position.x);
+                    this.splitter_position = (pos_x / total_w).clamp(0.1, 0.9);
+                    cx.notify();
+                }
+            }))
+            .on_mouse_up(
+                MouseButton::Left,
+                cx.listener(|this, _: &MouseUpEvent, _window, cx| {
+                    if this.splitter_dragging {
+                        this.splitter_dragging = false;
+                        cx.notify();
+                    }
+                }),
+            )
             .on_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
                 let k = event.keystroke.key.as_str();
                 let ctrl = event.keystroke.modifiers.control || event.keystroke.modifiers.platform;
@@ -1657,8 +1731,8 @@ impl MarkdownApp {
 // ---------- Render implementasyonu ----------
 
 impl Render for MarkdownApp {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        self.render(_window, cx)
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.render(window, cx)
     }
 }
 

@@ -15,7 +15,7 @@ permissions:
   contents: write
 
 env:
-  VERSION: 1.2.0
+  VERSION: 1.4.0
 
 jobs:
   # ---------- WINDOWS: NSIS setup.exe + MSI ----------
