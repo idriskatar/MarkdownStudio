@@ -3207,7 +3207,7 @@ dependencies = [
 
 [[package]]
 name = "markdown-studio"
-version = "1.4.1"
+version = "1.5.0"
 dependencies = [
  "directories",
  "docx-rs",
@@ -3221,6 +3221,7 @@ dependencies = [
  "pulldown-cmark",
  "serde",
  "serde_json",
+ "sys-locale",
  "winreg",
 ]
 

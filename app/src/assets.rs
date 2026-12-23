@@ -47,6 +47,7 @@ icon_assets!(
     "redo-2.svg",
     "replace.svg",
     "save.svg",
+    "save-as.svg",
     "search.svg",
     "settings.svg",
     "sun.svg",

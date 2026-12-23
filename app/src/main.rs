@@ -4,6 +4,7 @@ mod app;
 mod assets;
 mod export;
 mod file_assoc;
+mod i18n;
 mod ipc;
 mod preview;
 mod settings;
@@ -60,21 +61,24 @@ fn main() {
     };
 
     let theme_mode = settings::load_theme();
+    let language = settings::load_language();
     let initial = InitialState {
         content,
         file_path,
         theme: theme_mode,
+        language,
         ipc_rx,
         startup_error,
     };
 
     let initial_title = {
+        let untitled = i18n::tr(language).untitled;
         let name = initial
             .file_path
             .as_ref()
             .and_then(|p| p.file_name())
             .map(|n| n.to_string_lossy().into_owned())
-            .unwrap_or_else(|| "Adsız.md".to_string());
+            .unwrap_or_else(|| untitled.to_string());
         format!("{} — {}", name, APP_TITLE)
     };
 

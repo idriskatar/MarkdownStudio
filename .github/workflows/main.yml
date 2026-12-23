@@ -15,7 +15,7 @@ permissions:
   contents: write
 
 env:
-  VERSION: 1.4.1
+  VERSION: 1.5.0
 
 jobs:
   # ---------- WINDOWS: NSIS setup.exe + MSI ----------
@@ -131,6 +131,8 @@ jobs:
           cp assets/desktop/markdown-studio.desktop AppDir/usr/share/applications/ 2>/dev/null || \
             (mkdir -p AppDir/usr/share/applications && cp assets/desktop/markdown-studio.desktop AppDir/usr/share/applications/)
           cp assets/desktop/markdown-studio.desktop AppDir/markdown-studio.desktop
+          cp assets/icons/128x128@2x.png AppDir/markdown-studio.png
+          cp assets/icons/128x128@2x.png AppDir/.DirIcon
           ln -sf usr/bin/markdown-studio AppDir/AppRun
           ARCH=x86_64 ./appimagetool AppDir "markdown-studio-${{ env.VERSION }}-linux-x86_64.AppImage"
 

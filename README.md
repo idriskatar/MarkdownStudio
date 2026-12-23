@@ -9,7 +9,10 @@ A fast, lightweight, cross-platform Markdown viewer and editor written entirely 
 - **Native GPUI UI:** Direct native rendering for maximum startup speed
 - **Split / Editor / Preview modes:** Flexible workspace layout with draggable split divider
 - **Fast Ferromark preview:** `ferromark 4.1.0` HTML rendering with scroll padding
+- **7 languages (i18n):** English, German, French, Italian, Spanish, Russian, Turkish — auto-detects OS language on first launch, switchable in Settings
 - **5 themes:** System / Light / Dark / Sepia / Nord + quick Light/Dark toggle
+- **Drag & drop:** Drop any `.md` file onto the window to open it
+- **Icon-only toolbar with tooltips:** Hover tooltips with keyboard shortcuts, plus Save As (`Ctrl+Shift+S`)
 - **Live find & replace:** In-editor match highlighting, next/previous, case sensitivity, replace one / replace all
 - **Line numbers, soft wrap, font scaling** and focus (zen) mode
 - **DOCX export:** Native `docx-rs` crate, no external programs
@@ -24,7 +27,7 @@ A fast, lightweight, cross-platform Markdown viewer and editor written entirely 
 
 ## Quick start guide
 
-1. **Install** your platform's installer from the [Releases](https://github.com/idriskatar/MarkdownStudio/releases/tag/v1.4.1) page (one file, double-click / `dpkg -i`).
+1. **Install** your platform's installer from the [Releases](https://github.com/idriskatar/MarkdownStudio/releases/tag/v1.5.0) page (one file, double-click / `dpkg -i`).
 2. **Launch** Markdown Studio. On first run you see the welcome document in **Split** mode: raw Markdown with line numbers on the left, live formatted preview on the right.
 3. **Write or open:**
    - Click **Yeni** for a blank document, or **Aç** to pick a file.
@@ -98,19 +101,20 @@ Measured locally on the same Windows x86-64 machine (release build, 0.29 MB Mark
 
 Parsing is under 3% of total export time, so export stays on `pulldown-cmark`. The preview path migrated from `markdown-rs` to `ferromark 4.1.0` in v1.3.0.
 
-## Installers (v1.4.1)
+## Installers (v1.5.0)
 
 GitHub Actions builds native installers for every platform and attaches them to the **Releases** page - no manual upload needed.
 
 | Platform | Installer | Install |
 |----------|-----------|---------|
-| Windows | `markdown-studio-1.4.1-windows-x64-setup.exe` | Double-click -> Next -> Install (per-user, adds Start Menu + Desktop shortcuts, file associations) |
-| Windows | `markdown-studio-1.4.1-x86_64.msi` | Double-click MSI installer |
-| Linux (Debian/Ubuntu) | `markdown-studio_1.4.1-1_amd64.deb` | `sudo dpkg -i markdown-studio_1.4.1-1_amd64.deb` |
-| macOS (Apple Silicon) | `markdown-studio-1.4.1-macos-aarch64.dmg` | Open -> drag to Applications |
-| macOS (Apple Silicon) | `markdown-studio-1.4.1-macos-aarch64.pkg` | Double-click PKG installer |
+| Windows | `markdown-studio-1.5.0-windows-x64-setup.exe` | Double-click -> Next -> Install (per-user, adds Start Menu + Desktop shortcuts, file associations) |
+| Windows | `markdown-studio-1.5.0-x86_64.msi` | Double-click MSI installer |
+| Linux (Debian/Ubuntu) | `markdown-studio_1.5.0-1_amd64.deb` | `sudo dpkg -i markdown-studio_1.5.0-1_amd64.deb` |
+| Linux (Portable) | `markdown-studio-1.5.0-linux-x86_64.AppImage` | `chmod +x` -> run |
+| macOS (Apple Silicon) | `markdown-studio-1.5.0-macos-aarch64.dmg` | Open -> drag to Applications |
+| macOS (Apple Silicon) | `markdown-studio-1.5.0-macos-aarch64.pkg` | Double-click PKG installer |
 
-Download: **https://github.com/idriskatar/MarkdownStudio/releases/tag/v1.4.1**
+Download: **https://github.com/idriskatar/MarkdownStudio/releases/tag/v1.5.0**
 
 ## Building from source
 
@@ -131,7 +135,7 @@ cargo build --release --manifest-path app/Cargo.toml
 ```
 MarkdownStudio/
 |- app/                       # Rust + GPUI application (the entire app)
-|  |- src/                    # main.rs, app.rs, preview.rs, theme.rs, ipc.rs,
+|  |- src/                    # main.rs, app.rs, preview.rs, theme.rs, i18n.rs, ipc.rs,
 |  |                          # settings.rs, file_assoc.rs, export/*
 |  |- assets/icons/           # App icons (.ico/.icns/.png + SVG toolbar icons)
 |  |- assets/screenshots/     # README screenshots
@@ -154,4 +158,5 @@ MarkdownStudio/
 - **docx-rs 0.4.22** - DOCX generation
 - **printpdf 0.14.0** - PDF generation
 - **directories / serde / serde_json** - settings and recent files persistence
+- **sys-locale 0.3** - OS language detection for 7-language UI (EN, DE, FR, IT, ES, RU, TR)
 - **Rust stable 1.100.1** - edition 2024

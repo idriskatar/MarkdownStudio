@@ -19,6 +19,7 @@ use gpui_component::tooltip::Tooltip;
 use gpui_component::input::{
     Editor, EditorState, Input, InputEvent, InputState, Redo, Undo,
 };
+use crate::i18n::{self, Language};
 use crate::preview::PreviewDoc;
 use crate::theme::{self, Palette, ThemeMode};
 
@@ -30,6 +31,7 @@ pub struct InitialState {
     pub content: String,
     pub file_path: Option<PathBuf>,
     pub theme: ThemeMode,
+    pub language: Language,
     pub ipc_rx: Option<Receiver<String>>,
     pub startup_error: Option<String>,
 }
@@ -90,6 +92,7 @@ pub struct MarkdownApp {
     is_dirty: bool,
     view_mode: ViewMode,
     theme: ThemeMode,
+    language: Language,
     system_dark: bool,
     show_settings: bool,
     assoc_status: String,
@@ -172,14 +175,14 @@ fn save_recent(files: &[PathBuf]) {
 
 impl MarkdownApp {
     pub fn new(initial: InitialState, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let system_dark = is_dark_appearance(window.appearance());
+        let s = i18n::tr(initial.language);
         let editor = cx.new(|cx| {
             EditorState::new(window, cx)
                 .default_value(initial.content.clone())
-                .placeholder("Markdown içeriğinizi buraya yazın...")
+                .placeholder(s.editor_placeholder)
         });
-        let search_input = cx.new(|cx| InputState::new(window, cx).placeholder("Bul..."));
-        let replace_input = cx.new(|cx| InputState::new(window, cx).placeholder("Değiştir..."));
+        let search_input = cx.new(|cx| InputState::new(window, cx).placeholder(s.search_placeholder));
+        let replace_input = cx.new(|cx| InputState::new(window, cx).placeholder(s.replace_placeholder));
 
         let system_dark = is_dark_appearance(window.appearance());
         let p = theme::palette(initial.theme, system_dark);
@@ -196,6 +199,7 @@ impl MarkdownApp {
             is_dirty: false,
             view_mode: ViewMode::Split,
             theme: initial.theme,
+            language: initial.language,
             system_dark,
             show_settings: false,
             assoc_status: String::new(),
@@ -313,12 +317,13 @@ impl MarkdownApp {
     }
 
     fn update_title(&self, window: &mut Window) {
+        let untitled = i18n::tr(self.language).untitled;
         let name = self
             .file_path
             .as_ref()
             .and_then(|p| p.file_name())
             .map(|n| n.to_string_lossy().into_owned())
-            .unwrap_or_else(|| "Adsız.md".to_string());
+            .unwrap_or_else(|| untitled.to_string());
         let title = format!(
             "{}{} — {}",
             if self.is_dirty { "● " } else { "" },
@@ -406,6 +411,13 @@ impl MarkdownApp {
         self.set_theme(next, window, cx);
     }
 
+    fn set_language(&mut self, lang: Language, window: &mut Window, cx: &mut Context<Self>) {
+        self.language = lang;
+        crate::settings::save_language(lang);
+        self.update_title(window);
+        cx.notify();
+    }
+
     fn show_dialog(
         &mut self,
         level: DialogLevel,
@@ -440,10 +452,11 @@ impl MarkdownApp {
 
     fn require_confirm(&mut self, action: DialogAction, cx: &mut Context<Self>) -> bool {
         if self.is_dirty {
+            let msg = i18n::tr(self.language).confirm_unsaved_continue;
             self.show_dialog(
                 DialogLevel::Warning,
                 APP_TITLE,
-                "Kaydedilmemiş değişiklikler var. Devam ederseniz kaybolacaklar.",
+                msg,
                 DialogButtons::YesNo,
                 action,
                 cx,
@@ -468,10 +481,11 @@ impl MarkdownApp {
 
     pub fn handle_window_close(&mut self, cx: &mut Context<Self>) -> bool {
         if self.is_dirty {
+            let msg = i18n::tr(self.language).confirm_unsaved_close;
             self.show_dialog(
                 DialogLevel::Warning,
                 APP_TITLE,
-                "Kaydedilmemiş değişiklikler var. Yine de kapatılsın mı?",
+                msg,
                 DialogButtons::YesNo,
                 DialogAction::CloseWindow,
                 cx,
@@ -518,7 +532,10 @@ impl MarkdownApp {
     fn load_file(&mut self, path: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
         match std::fs::read_to_string(&path) {
             Ok(text) => self.set_document(text, Some(path), window, cx),
-            Err(e) => self.show_error(format!("Dosya okunamadı: {}", e), cx),
+            Err(e) => {
+                let prefix = i18n::tr(self.language).file_read_error;
+                self.show_error(format!("{}: {}", prefix, e), cx);
+            }
         }
     }
 
@@ -542,11 +559,12 @@ impl MarkdownApp {
     }
 
     fn handle_open(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let prompt = i18n::tr(self.language).open_file_prompt;
         let rx = cx.prompt_for_paths(PathPromptOptions {
             files: true,
             directories: false,
             multiple: false,
-            prompt: Some("Dosya Aç".into()),
+            prompt: Some(prompt.into()),
         });
         cx.spawn_in(window, async move |this, cx| {
             let result = rx.await;
@@ -557,7 +575,10 @@ impl MarkdownApp {
                     }
                 }
                 Ok(Ok(None)) => {}
-                Ok(Err(e)) => app.show_error(format!("Dosya seçilemedi: {}", e), cx),
+                Ok(Err(e)) => {
+                    let prefix = i18n::tr(app.language).file_pick_error;
+                    app.show_error(format!("{}: {}", prefix, e), cx);
+                }
                 Err(_) => {}
             });
         })
@@ -573,7 +594,10 @@ impl MarkdownApp {
                 self.remember_recent(target);
                 cx.notify();
             }
-            Err(e) => self.show_error(format!("Kaydetme hatası: {}", e), cx),
+            Err(e) => {
+                let prefix = i18n::tr(self.language).save_error;
+                self.show_error(format!("{}: {}", prefix, e), cx);
+            }
         }
     }
 
@@ -606,7 +630,10 @@ impl MarkdownApp {
                     app.save_to(with_extension_if_missing(path, "md"), window, cx)
                 }
                 Ok(Ok(None)) => {}
-                Ok(Err(e)) => app.show_error(format!("Kaydetme konumu alınamadı: {}", e), cx),
+                Ok(Err(e)) => {
+                    let prefix = i18n::tr(app.language).save_path_error;
+                    app.show_error(format!("{}: {}", prefix, e), cx);
+                }
                 Err(_) => {}
             });
         })
@@ -621,16 +648,20 @@ impl MarkdownApp {
             let _ = this.update_in(cx, |app, _window, cx| match result {
                 Ok(Ok(Some(path))) => {
                     let path = with_extension_if_missing(path, "docx");
+                    let s = i18n::tr(app.language);
                     match crate::export::docx::markdown_to_docx(&content).and_then(|bytes| {
                         std::fs::write(&path, bytes)
-                            .map_err(|e| format!("Dosya yazılamadı: {}", e))
+                            .map_err(|e| format!("{}: {}", s.save_error, e))
                     }) {
-                        Ok(()) => app.show_info("DOCX dosyası başarıyla kaydedildi.", cx),
-                        Err(e) => app.show_error(format!("DOCX dönüştürme hatası: {}", e), cx),
+                        Ok(()) => app.show_info(s.docx_saved, cx),
+                        Err(e) => app.show_error(format!("{}: {}", s.docx_error, e), cx),
                     }
                 }
                 Ok(Ok(None)) => {}
-                Ok(Err(e)) => app.show_error(format!("Kaydetme konumu alınamadı: {}", e), cx),
+                Ok(Err(e)) => {
+                    let prefix = i18n::tr(app.language).save_path_error;
+                    app.show_error(format!("{}: {}", prefix, e), cx);
+                }
                 Err(_) => {}
             });
         })
@@ -645,16 +676,20 @@ impl MarkdownApp {
             let _ = this.update_in(cx, |app, _window, cx| match result {
                 Ok(Ok(Some(path))) => {
                     let path = with_extension_if_missing(path, "pdf");
+                    let s = i18n::tr(app.language);
                     match crate::export::pdf::markdown_to_pdf(&content).and_then(|bytes| {
                         std::fs::write(&path, bytes)
-                            .map_err(|e| format!("Dosya yazılamadı: {}", e))
+                            .map_err(|e| format!("{}: {}", s.save_error, e))
                     }) {
-                        Ok(()) => app.show_info("PDF dosyası başarıyla kaydedildi.", cx),
-                        Err(e) => app.show_error(format!("PDF dönüştürme hatası: {}", e), cx),
+                        Ok(()) => app.show_info(s.pdf_saved, cx),
+                        Err(e) => app.show_error(format!("{}: {}", s.pdf_error, e), cx),
                     }
                 }
                 Ok(Ok(None)) => {}
-                Ok(Err(e)) => app.show_error(format!("Kaydetme konumu alınamadı: {}", e), cx),
+                Ok(Err(e)) => {
+                    let prefix = i18n::tr(app.language).save_path_error;
+                    app.show_error(format!("{}: {}", prefix, e), cx);
+                }
                 Err(_) => {}
             });
         })
@@ -664,7 +699,7 @@ impl MarkdownApp {
     fn handle_register_assoc(&mut self, cx: &mut Context<Self>) {
         self.assoc_status = match crate::file_assoc::register() {
             Ok(msg) => msg,
-            Err(e) => format!("Hata: {}", e),
+            Err(e) => format!("{}: {}", i18n::tr(self.language).error_prefix, e),
         };
         cx.notify();
     }
@@ -740,7 +775,7 @@ impl MarkdownApp {
 
     fn copy_to_clipboard(&mut self, text: String, cx: &mut Context<Self>) {
         cx.write_to_clipboard(gpui::ClipboardItem::new_string(text));
-        self.show_info("Panoya kopyalandı.", cx);
+        self.show_info(i18n::tr(self.language).copied_to_clipboard, cx);
     }
 
     // ---------- UI bileşenleri ----------
@@ -850,6 +885,14 @@ impl MarkdownApp {
         active: bool,
         p: Palette,
     ) -> AnyElement {
+        let s = i18n::tr(self.language);
+        let label = match mode {
+            ThemeMode::System => s.theme_system,
+            ThemeMode::Light => s.theme_light,
+            ThemeMode::Dark => s.theme_dark,
+            ThemeMode::Sepia => "Sepia",
+            ThemeMode::Nord => "Nord",
+        };
         let accent = h(p.accent);
         let bg = if active { accent } else { h(p.bg_primary) };
         let fg = if active {
@@ -862,8 +905,8 @@ impl MarkdownApp {
 
         div()
             .id(("theme-btn", mode as usize))
-            .h(px(32.))
-            .w(px(132.))
+            .h(px(30.))
+            .w(px(136.))
             .rounded(px(6.))
             .border_1()
             .border_color(border)
@@ -872,19 +915,61 @@ impl MarkdownApp {
             .items_center()
             .justify_center()
             .cursor_pointer()
-            .text_size(px(13.))
+            .text_size(px(12.))
             .font_weight(FontWeight::MEDIUM)
             .bg(bg)
             .text_color(fg)
             .hover(move |s| s.bg(hover_bg))
-            .child(mode.label())
+            .child(label)
             .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
                 this.set_theme(mode, window, cx);
             }))
             .into_any_element()
     }
 
+    fn lang_btn(
+        &self,
+        cx: &mut Context<Self>,
+        lang: Language,
+        active: bool,
+        p: Palette,
+    ) -> AnyElement {
+        let accent = h(p.accent);
+        let bg = if active { accent } else { h(p.bg_primary) };
+        let fg = if active {
+            hsla(0., 0., 1., 1.)
+        } else {
+            h(p.text_primary)
+        };
+        let border = if active { accent } else { h(p.border) };
+        let hover_bg = if active { accent } else { h(p.bg_tertiary) };
+
+        div()
+            .id(("lang-btn", lang as usize))
+            .h(px(28.))
+            .px(px(12.))
+            .rounded(px(6.))
+            .border_1()
+            .border_color(border)
+            .flex()
+            .flex_none()
+            .items_center()
+            .justify_center()
+            .cursor_pointer()
+            .text_size(px(12.))
+            .font_weight(FontWeight::MEDIUM)
+            .bg(bg)
+            .text_color(fg)
+            .hover(move |s| s.bg(hover_bg))
+            .child(lang.label())
+            .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
+                this.set_language(lang, window, cx);
+            }))
+            .into_any_element()
+    }
+
     fn recent_popup(&self, cx: &mut Context<Self>, p: Palette) -> AnyElement {
+        let s = i18n::tr(self.language);
         let mut col = div()
             .absolute()
             .top(if self.show_search { px(74.) } else { px(42.) })
@@ -907,7 +992,7 @@ impl MarkdownApp {
                     .text_size(px(11.))
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_color(h(p.text_secondary))
-                    .child("Son Dosyalar"),
+                    .child(s.recent_files),
             );
 
         if self.recent_files.is_empty() {
@@ -917,7 +1002,7 @@ impl MarkdownApp {
                     .py(px(6.))
                     .text_size(px(12.))
                     .text_color(h(p.text_secondary))
-                    .child("Henüz kayıt yok"),
+                    .child(s.no_recent_files),
             );
         } else {
             for (i, path) in self.recent_files.iter().enumerate() {
@@ -949,6 +1034,7 @@ impl MarkdownApp {
     }
 
     fn search_bar(&self, cx: &mut Context<Self>, p: Palette) -> AnyElement {
+        let s = i18n::tr(self.language);
         let match_label = self
             .editor
             .read(cx)
@@ -1001,7 +1087,7 @@ impl MarkdownApp {
                 cx,
                 "btn-search-case",
                 "icons/file-text.svg",
-                "Büyük/küçük harf",
+                s.tip_case_sensitive,
                 !self.search_case_insensitive,
                 p,
                 |this, window, cx| {
@@ -1020,7 +1106,7 @@ impl MarkdownApp {
                 cx,
                 "btn-search-prev",
                 "icons/arrow-up.svg",
-                "Önceki",
+                s.tip_prev_match,
                 false,
                 p,
                 |this, _window, cx| this.search_next(true, cx),
@@ -1029,7 +1115,7 @@ impl MarkdownApp {
                 cx,
                 "btn-search-next",
                 "icons/arrow-down.svg",
-                "Sonraki",
+                s.tip_next_match,
                 false,
                 p,
                 |this, _window, cx| this.search_next(false, cx),
@@ -1039,7 +1125,7 @@ impl MarkdownApp {
                     cx,
                     "btn-replace-one",
                     "icons/replace.svg",
-                    "Değiştir",
+                    s.tip_replace_one,
                     false,
                     p,
                     |this, window, cx| this.replace_one(window, cx),
@@ -1048,7 +1134,7 @@ impl MarkdownApp {
                     cx,
                     "btn-replace-all",
                     "icons/check-circle-2.svg",
-                    "Tümünü Değiştir",
+                    s.tip_replace_all,
                     false,
                     p,
                     |this, window, cx| this.replace_all(window, cx),
@@ -1058,7 +1144,7 @@ impl MarkdownApp {
                 cx,
                 "btn-search-close",
                 "icons/x.svg",
-                "Kapat",
+                s.tip_close,
                 false,
                 p,
                 |this, window, cx| this.close_search(window, cx),
@@ -1067,6 +1153,7 @@ impl MarkdownApp {
     }
 
     fn settings_modal(&self, cx: &mut Context<Self>, p: Palette) -> AnyElement {
+        let s = i18n::tr(self.language);
         let close_btn = self.tool_btn(
             cx,
             "btn-settings-close",
@@ -1086,11 +1173,16 @@ impl MarkdownApp {
             .map(|t| self.theme_btn(cx, t, self.theme == t, p))
             .collect();
 
+        let lang_btns: Vec<AnyElement> = Language::ALL
+            .into_iter()
+            .map(|l| self.lang_btn(cx, l, self.language == l, p))
+            .collect();
+
         let assoc_btn = self.tool_btn(
             cx,
             "btn-assoc",
             "icons/check-circle-2.svg",
-            "Varsayılan Markdown Uygulaması Yap",
+            s.assoc_btn,
             false,
             true,
             p,
@@ -1123,7 +1215,8 @@ impl MarkdownApp {
             )
             .child(
                 div()
-                    .w(px(460.))
+                    .w(px(500.))
+                    .max_h(px(640.))
                     .rounded(px(10.))
                     .border_1()
                     .border_color(h(p.border))
@@ -1139,14 +1232,14 @@ impl MarkdownApp {
                             .items_center()
                             .justify_between()
                             .pb(px(10.))
-                            .mb(px(16.))
+                            .mb(px(14.))
                             .border_b(px(1.))
                             .border_color(h(p.border))
                             .child(
                                 div()
                                     .text_size(px(17.))
                                     .font_weight(FontWeight::SEMIBOLD)
-                                    .child("Uygulama Ayarları"),
+                                    .child(s.settings_title),
                             )
                             .child(close_btn),
                     )
@@ -1155,18 +1248,18 @@ impl MarkdownApp {
                             .flex()
                             .flex_col()
                             .gap(px(6.))
-                            .mb(px(18.))
+                            .mb(px(14.))
                             .child(
                                 div()
                                     .text_size(px(14.))
                                     .font_weight(FontWeight::SEMIBOLD)
-                                    .child("Görünüm Teması"),
+                                    .child(s.theme_section),
                             )
                             .child(
                                 div()
                                     .text_size(px(12.))
                                     .text_color(h(p.text_secondary))
-                                    .child("Arayüz ve Markdown önizleme renk şemasini seçin."),
+                                    .child(s.theme_desc),
                             )
                             .child(
                                 div()
@@ -1182,19 +1275,44 @@ impl MarkdownApp {
                             .flex()
                             .flex_col()
                             .gap(px(6.))
+                            .mb(px(14.))
                             .child(
                                 div()
                                     .text_size(px(14.))
                                     .font_weight(FontWeight::SEMIBOLD)
-                                    .child("Dosya Türü İlişkilendirme"),
+                                    .child(s.language_section),
                             )
                             .child(
                                 div()
                                     .text_size(px(12.))
                                     .text_color(h(p.text_secondary))
-                                    .child(
-                                        ".md, .markdown, .mdown ve .mkd uzantılı dosyaları Markdown Studio ile açılacak şekilde kaydeder. Windows'ta son seçimi sizin yapmanız gerekebilir.",
-                                    ),
+                                    .child(s.language_desc),
+                            )
+                            .child(
+                                div()
+                                    .mt(px(2.))
+                                    .flex()
+                                    .flex_wrap()
+                                    .gap(px(6.))
+                                    .children(lang_btns),
+                            ),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .gap(px(6.))
+                            .child(
+                                div()
+                                    .text_size(px(14.))
+                                    .font_weight(FontWeight::SEMIBOLD)
+                                    .child(s.assoc_section),
+                            )
+                            .child(
+                                div()
+                                    .text_size(px(12.))
+                                    .text_color(h(p.text_secondary))
+                                    .child(s.assoc_desc),
                             )
                             .child(div().mt(px(2.)).child(assoc_btn))
                             .when(!assoc_status.is_empty(), |el| {
@@ -1214,18 +1332,18 @@ impl MarkdownApp {
                     )
                     .child(
                         div()
-                            .mt(px(18.))
-                            .pt(px(14.))
+                            .mt(px(14.))
+                            .pt(px(12.))
                             .border_t(px(1.))
                             .border_color(h(p.border))
                             .flex()
                             .flex_col()
-                            .gap(px(4.))
+                            .gap(px(3.))
                             .child(
                                 div()
                                     .text_size(px(14.))
                                     .font_weight(FontWeight::SEMIBOLD)
-                                    .child("Hakkında"),
+                                    .child(s.about_section),
                             )
                             .child(
                                 div()
@@ -1237,13 +1355,13 @@ impl MarkdownApp {
                                 div()
                                     .text_size(px(12.))
                                     .text_color(h(p.text_secondary))
-                                    .child("Geliştirici: İdris KATAR"),
+                                    .child(s.developer_label),
                             )
                             .child(
                                 div()
                                     .text_size(px(12.))
                                     .text_color(h(p.text_secondary))
-                                    .child(format!("Platform: {} • Lisans: MIT", platform_name)),
+                                    .child(format!("{}: {} • {}", s.platform_label, platform_name, s.license_label)),
                             ),
                     ),
             )
@@ -1251,6 +1369,7 @@ impl MarkdownApp {
     }
 
     fn dialog_modal(&self, cx: &mut Context<Self>, p: Palette) -> AnyElement {
+        let s = i18n::tr(self.language);
         let state = self.dialog.as_ref().expect("dialog_modal called without dialog");
         let title_color = match state.level {
             DialogLevel::Info => h(p.accent),
@@ -1262,7 +1381,7 @@ impl MarkdownApp {
             cx,
             "btn-dialog-yes",
             "icons/check-circle-2.svg",
-            if state.buttons == DialogButtons::YesNo { "Evet" } else { "Tamam" },
+            if state.buttons == DialogButtons::YesNo { s.yes } else { s.ok },
             false,
             true,
             p,
@@ -1272,7 +1391,7 @@ impl MarkdownApp {
             cx,
             "btn-dialog-no",
             "icons/x.svg",
-            "Hayır",
+            s.no,
             false,
             false,
             p,
@@ -1334,6 +1453,7 @@ impl MarkdownApp {
     }
 
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let s = i18n::tr(self.language);
         let p = theme::palette(self.theme, self.system_dark);
         let theme_global = GpuiTheme::global(cx);
         let mono = theme_global.mono_font_family.clone();
@@ -1342,7 +1462,7 @@ impl MarkdownApp {
             .file_path
             .as_ref()
             .map(|p| p.to_string_lossy().into_owned())
-            .unwrap_or_else(|| "Yerel Taslak".to_string());
+            .unwrap_or_else(|| s.local_draft.to_string());
         let file_size = self.content.len();
         let size_label = if file_size >= 1_000_000 {
             format!("{:.1} MB", file_size as f64 / 1_000_000.0)
@@ -1357,15 +1477,15 @@ impl MarkdownApp {
         // ---------- Araç çubuğu: 4 grup ----------
 
         let btn_new = self.tool_icon_btn(
-            cx, "btn-new", "icons/file-text.svg", "Yeni", false, p,
+            cx, "btn-new", "icons/file-text.svg", s.tip_new, false, p,
             |this, window, cx| this.handle_new(window, cx),
         );
         let btn_open = self.tool_icon_btn(
-            cx, "btn-open", "icons/folder-open.svg", "Aç", false, p,
+            cx, "btn-open", "icons/folder-open.svg", s.tip_open, false, p,
             |this, window, cx| this.handle_open(window, cx),
         );
         let btn_recent = self.tool_icon_btn(
-            cx, "btn-recent", "icons/history.svg", "Son dosyalar", self.show_recent, p,
+            cx, "btn-recent", "icons/history.svg", s.tip_recent, self.show_recent, p,
             |this, _window, cx| {
                 this.show_recent = !this.show_recent;
                 cx.notify();
@@ -1373,16 +1493,16 @@ impl MarkdownApp {
         );
         let btn_save = self.tool_icon_btn(
             cx, "btn-save", "icons/save.svg",
-            if self.is_dirty { "Kaydet* (Ctrl+S)" } else { "Kaydet (Ctrl+S)" },
+            if self.is_dirty { s.tip_save_dirty } else { s.tip_save },
             self.is_dirty, p,
             |this, window, cx| this.handle_save(window, cx),
         );
         let btn_save_as = self.tool_icon_btn(
-            cx, "btn-save-as", "icons/save-as.svg", "Farklı Kaydet (Ctrl+Shift+S)", false, p,
+            cx, "btn-save-as", "icons/save-as.svg", s.tip_save_as, false, p,
             |this, window, cx| this.handle_save_as(window, cx),
         );
         let btn_undo = self.tool_icon_btn(
-            cx, "btn-undo", "icons/undo-2.svg", "Geri al", false, p,
+            cx, "btn-undo", "icons/undo-2.svg", s.tip_undo, false, p,
             |this, window, cx| {
                 let focus = this.editor.read(cx).focus_handle(cx);
                 window.focus(&focus, cx);
@@ -1390,7 +1510,7 @@ impl MarkdownApp {
             },
         );
         let btn_redo = self.tool_icon_btn(
-            cx, "btn-redo", "icons/redo-2.svg", "İleri al", false, p,
+            cx, "btn-redo", "icons/redo-2.svg", s.tip_redo, false, p,
             |this, window, cx| {
                 let focus = this.editor.read(cx).focus_handle(cx);
                 window.focus(&focus, cx);
@@ -1399,22 +1519,22 @@ impl MarkdownApp {
         );
 
         let btn_editor = self.tool_btn(
-            cx, "btn-editor", "icons/edit-3.svg", "Editör",
+            cx, "btn-editor", "icons/edit-3.svg", s.view_editor,
             self.view_mode == ViewMode::Editor, false, p,
             |this, _, cx| { this.view_mode = ViewMode::Editor; cx.notify(); },
         );
         let btn_split = self.tool_btn(
-            cx, "btn-split", "icons/columns.svg", "Bölünmüş",
+            cx, "btn-split", "icons/columns.svg", s.view_split,
             self.view_mode == ViewMode::Split, false, p,
             |this, _, cx| { this.view_mode = ViewMode::Split; cx.notify(); },
         );
         let btn_preview = self.tool_btn(
-            cx, "btn-preview", "icons/eye.svg", "Önizleme",
+            cx, "btn-preview", "icons/eye.svg", s.view_preview,
             self.view_mode == ViewMode::Preview, false, p,
             |this, _, cx| { this.view_mode = ViewMode::Preview; cx.notify(); },
         );
         let btn_lines = self.tool_icon_btn(
-            cx, "btn-lines", "icons/list-ordered.svg", "Satır numaraları",
+            cx, "btn-lines", "icons/list-ordered.svg", s.tip_line_numbers,
             self.show_line_numbers, p,
             |this, window, cx| {
                 this.show_line_numbers = !this.show_line_numbers;
@@ -1423,7 +1543,7 @@ impl MarkdownApp {
             },
         );
         let btn_wrap = self.tool_icon_btn(
-            cx, "btn-wrap", "icons/wrap-text.svg", "Sözcük sarma",
+            cx, "btn-wrap", "icons/wrap-text.svg", s.tip_word_wrap,
             self.soft_wrap, p,
             |this, window, cx| {
                 this.soft_wrap = !this.soft_wrap;
@@ -1432,14 +1552,14 @@ impl MarkdownApp {
             },
         );
         let btn_font_down = self.tool_icon_btn(
-            cx, "btn-font-down", "icons/minus.svg", "Yazıyı küçült", false, p,
+            cx, "btn-font-down", "icons/minus.svg", s.tip_font_down, false, p,
             |this, _, cx| {
                 this.font_scale = (this.font_scale - 0.1).max(0.7);
                 cx.notify();
             },
         );
         let btn_font_up = self.tool_icon_btn(
-            cx, "btn-font-up", "icons/plus.svg", "Yazıyı büyüt", false, p,
+            cx, "btn-font-up", "icons/plus.svg", s.tip_font_up, false, p,
             |this, _, cx| {
                 this.font_scale = (this.font_scale + 0.1).min(1.8);
                 cx.notify();
@@ -1447,13 +1567,13 @@ impl MarkdownApp {
         );
         let theme_icon = if self.theme == ThemeMode::Dark { "icons/sun.svg" } else { "icons/moon.svg" };
         let btn_quick_theme = self.tool_icon_btn(
-            cx, "btn-quick-theme", theme_icon, "Açık / Koyu tema", false, p,
+            cx, "btn-quick-theme", theme_icon, s.tip_quick_theme, false, p,
             |this, window, cx| this.toggle_quick_theme(window, cx),
         );
         let btn_focus = self.tool_icon_btn(
             cx, "btn-focus",
             if self.focus_mode { "icons/minimize-2.svg" } else { "icons/maximize-2.svg" },
-            "Odak modu", self.focus_mode, p,
+            s.tip_focus_mode, self.focus_mode, p,
             |this, window, cx| {
                 this.focus_mode = !this.focus_mode;
                 let focus = this.editor.read(cx).focus_handle(cx);
@@ -1463,17 +1583,17 @@ impl MarkdownApp {
         );
 
         let btn_find = self.tool_icon_btn(
-            cx, "btn-find", "icons/search.svg", "Bul (Ctrl+F)", self.show_search, p,
+            cx, "btn-find", "icons/search.svg", s.tip_find, self.show_search, p,
             |this, window, cx| this.toggle_search(false, window, cx),
         );
         let btn_replace = self.tool_icon_btn(
-            cx, "btn-replace", "icons/replace.svg", "Bul ve Değiştir (Ctrl+H)",
+            cx, "btn-replace", "icons/replace.svg", s.tip_replace,
             self.show_search && self.replace_mode, p,
             |this, window, cx| this.toggle_search(true, window, cx),
         );
 
         let btn_copy_html = self.tool_icon_btn(
-            cx, "btn-copy-html", "icons/copy.svg", "Önizleme HTML kopyala", false, p,
+            cx, "btn-copy-html", "icons/copy.svg", s.tip_copy_html, false, p,
             |this, _window, cx| {
                 let mut html = String::new();
                 pulldown_cmark::html::push_html(&mut html, pulldown_cmark::Parser::new(&this.content));
@@ -1481,11 +1601,12 @@ impl MarkdownApp {
             },
         );
         let btn_copy_path = self.tool_icon_btn(
-            cx, "btn-copy-path", "icons/file-code.svg", "Dosya yolunu kopyala", false, p,
+            cx, "btn-copy-path", "icons/file-code.svg", s.tip_copy_path, false, p,
             |this, _window, cx| {
+                let fallback = i18n::tr(this.language).local_draft.to_string();
                 let path = this.file_path.as_ref()
                     .map(|p| p.to_string_lossy().into_owned())
-                    .unwrap_or_else(|| "Yerel Taslak".to_string());
+                    .unwrap_or(fallback);
                 this.copy_to_clipboard(path, cx);
             },
         );
@@ -1498,7 +1619,7 @@ impl MarkdownApp {
             |this, window, cx| this.handle_export_docx(window, cx),
         );
         let btn_settings = self.tool_icon_btn(
-            cx, "btn-settings", "icons/settings.svg", "Ayarlar", false, p,
+            cx, "btn-settings", "icons/settings.svg", s.tip_settings, false, p,
             |this, _, cx| { this.show_settings = true; cx.notify(); },
         );
 
@@ -1675,10 +1796,10 @@ impl MarkdownApp {
                     .flex_none()
                     .items_center()
                     .gap(px(14.))
-                    .child(format!("Satır {}, Sütun {}", stats.line, stats.col))
+                    .child(format!("{} {}, {} {}", s.line_label, stats.line, s.col_label, stats.col))
                     .child(size_label)
-                    .child(if self.is_dirty { "Kaydedilmedi" } else { "Kaydedildi" })
-                    .child(format!("{} kelime • {} karakter", stats.words, stats.chars))
+                    .child(if self.is_dirty { s.unsaved } else { s.saved })
+                    .child(format!("{} {} • {} {}", stats.words, s.words_label, stats.chars, s.chars_label))
                     .child(format!("Markdown Studio v{}", env!("CARGO_PKG_VERSION"))),
             );
 
