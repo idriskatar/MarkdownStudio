@@ -55,3 +55,17 @@ impl PreviewDoc {
             .into_any_element()
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::theme::LIGHT;
+
+    #[test]
+    fn ferromark_parses_headings_and_inline_markup() {
+        let doc = PreviewDoc::parse("# Hello\n\n**bold** and `code`", &LIGHT, 1.0, "sans".into(), "mono".into());
+        assert!(doc.html.contains("<h1") && doc.html.contains("Hello</h1>"), "unexpected html: {}", doc.html);
+        assert!(doc.html.contains("<strong>bold</strong>"), "unexpected html: {}", doc.html);
+        assert!(doc.html.contains("<code>code</code>"), "unexpected html: {}", doc.html);
+    }
+}

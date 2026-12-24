@@ -15,7 +15,7 @@ permissions:
   contents: write
 
 env:
-  VERSION: 1.5.0
+  VERSION: 1.5.1
 
 jobs:
   # ---------- WINDOWS: NSIS setup.exe + MSI ----------
@@ -29,6 +29,9 @@ jobs:
       - uses: swatinem/rust-cache@v2
         with:
           workspaces: './app -> target'
+
+      - name: Run tests
+        run: cargo test --manifest-path app/Cargo.toml --locked
 
       - name: Build release binary
         run: cargo build --release --manifest-path app/Cargo.toml --locked
@@ -108,6 +111,9 @@ jobs:
           sudo apt-get install -y libxkbcommon-dev libwayland-dev libx11-dev libxcb1-dev \
             libxrandr-dev libxi-dev libfontconfig1-dev pkg-config libfuse2
 
+      - name: Run tests
+        run: cargo test --manifest-path app/Cargo.toml --locked
+
       - name: Build release binary
         run: cargo build --release --manifest-path app/Cargo.toml --locked
       - name: Build .deb package
@@ -161,6 +167,9 @@ jobs:
       - uses: swatinem/rust-cache@v2
         with:
           workspaces: './app -> target'
+
+      - name: Run tests
+        run: cargo test --manifest-path app/Cargo.toml --locked
 
       - name: Build release binary
         run: cargo build --release --manifest-path app/Cargo.toml --locked

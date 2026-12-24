@@ -27,19 +27,19 @@ A fast, lightweight, cross-platform Markdown viewer and editor written entirely 
 
 ## Quick start guide
 
-1. **Install** your platform's installer from the [Releases](https://github.com/idriskatar/MarkdownStudio/releases/tag/v1.5.0) page (one file, double-click / `dpkg -i`).
+1. **Install** your platform's installer from the [Releases](https://github.com/idriskatar/MarkdownStudio/releases/tag/v1.5.1) page (one file, double-click / `dpkg -i`).
 2. **Launch** Markdown Studio. On first run you see the welcome document in **Split** mode: raw Markdown with line numbers on the left, live formatted preview on the right.
 3. **Write or open:**
-   - Click **Yeni** for a blank document, or **Aç** to pick a file.
+   - Click **New** for a blank document, or **Open** to pick a file.
    - Use the **clock icon** for the last 5 files, drag a `.md` file onto the app, pass it on the command line (`markdown-studio notes.md`), or double-click a `.md` file after registering the association.
-4. **Switch views** with the middle buttons: **Editör** (raw only), **Bölünmüş** (both), **Önizleme** (preview only). Preview updates ~120 ms after you stop typing.
+4. **Switch views** with the middle buttons: **Editor** (raw only), **Split** (both), **Preview** (preview only). Preview updates ~120 ms after you stop typing.
 5. **Edit tools** (middle group): line numbers, soft wrap, font size `-`/`+`, quick Light/Dark theme, focus mode (hides toolbar + status bar; `Esc` restores).
 6. **Find & replace** with the magnifier / replace icons or `Ctrl+F` / `Ctrl+H`: type a query to see all matches highlighted with `n/m` count; `Enter` jumps to the next match, `Shift+Enter` to the previous one.
 
 ![Find and replace bar](app/assets/screenshots/02-search.png)
 
-7. **Save & export:** `Ctrl+S` saves (the label becomes `Kaydet*` while unsaved). Click **PDF** or **DOCX** to export with the native save dialog, **copy icon** to copy rendered HTML, or **file-code icon** to copy the full file path. A confirmation dialog protects unsaved work on New / Open / Close.
-8. **Settings:** click the gear icon for all 5 themes and file-association registration.
+7. **Save & export:** `Ctrl+S` saves (the tooltip shows `Save*` while unsaved), `Ctrl+Shift+S` opens Save As. Click **PDF** or **DOCX** to export with the native save dialog, **copy icon** to copy rendered HTML, or **file-code icon** to copy the full file path. A confirmation dialog protects unsaved work on New / Open / Close.
+8. **Settings:** click the gear icon for all 5 themes, 7 languages, and file-association registration.
 
 ![Settings modal](app/assets/screenshots/03-settings.png)
 
@@ -56,7 +56,7 @@ A fast, lightweight, cross-platform Markdown viewer and editor written entirely 
 | `Enter` / `Shift+Enter` (in find box) | Next / previous match |
 | `Esc` | Close dialog / find bar / menus / focus mode |
 
-> Note: Windows 10/11 does not let apps silently become the default app. The **Varsayılan Markdown Uygulaması Yap** button prepares the registry entry and opens *Default apps* so you can confirm the choice.
+> Note: Windows 10/11 does not let apps silently become the default app. The **Set as Default Markdown App** button prepares the registry entry and opens *Default apps* so you can confirm the choice.
 
 ## Performance
 
@@ -101,20 +101,20 @@ Measured locally on the same Windows x86-64 machine (release build, 0.29 MB Mark
 
 Parsing is under 3% of total export time, so export stays on `pulldown-cmark`. The preview path migrated from `markdown-rs` to `ferromark 4.1.0` in v1.3.0.
 
-## Installers (v1.5.0)
+## Installers (v1.5.1)
 
 GitHub Actions builds native installers for every platform and attaches them to the **Releases** page - no manual upload needed.
 
 | Platform | Installer | Install |
 |----------|-----------|---------|
-| Windows | `markdown-studio-1.5.0-windows-x64-setup.exe` | Double-click -> Next -> Install (per-user, adds Start Menu + Desktop shortcuts, file associations) |
-| Windows | `markdown-studio-1.5.0-x86_64.msi` | Double-click MSI installer |
-| Linux (Debian/Ubuntu) | `markdown-studio_1.5.0-1_amd64.deb` | `sudo dpkg -i markdown-studio_1.5.0-1_amd64.deb` |
-| Linux (Portable) | `markdown-studio-1.5.0-linux-x86_64.AppImage` | `chmod +x` -> run |
-| macOS (Apple Silicon) | `markdown-studio-1.5.0-macos-aarch64.dmg` | Open -> drag to Applications |
-| macOS (Apple Silicon) | `markdown-studio-1.5.0-macos-aarch64.pkg` | Double-click PKG installer |
+| Windows | `markdown-studio-1.5.1-windows-x64-setup.exe` | Double-click -> Next -> Install (per-user, adds Start Menu + Desktop shortcuts, file associations) |
+| Windows | `markdown-studio-1.5.1-x86_64.msi` | Double-click MSI installer |
+| Linux (Debian/Ubuntu) | `markdown-studio_1.5.1-1_amd64.deb` | `sudo dpkg -i markdown-studio_1.5.1-1_amd64.deb` |
+| Linux (Portable) | `markdown-studio-1.5.1-linux-x86_64.AppImage` | `chmod +x` -> run |
+| macOS (Apple Silicon) | `markdown-studio-1.5.1-macos-aarch64.dmg` | Open -> drag to Applications |
+| macOS (Apple Silicon) | `markdown-studio-1.5.1-macos-aarch64.pkg` | Double-click PKG installer |
 
-Download: **https://github.com/idriskatar/MarkdownStudio/releases/tag/v1.5.0**
+Download: **https://github.com/idriskatar/MarkdownStudio/releases/tag/v1.5.1**
 
 ## Building from source
 
@@ -125,7 +125,7 @@ cargo build --release --manifest-path app/Cargo.toml
 # Binary: app/target/release/markdown-studio(.exe)
 
 # Optional: build installers locally
-# Windows:  choco install nsis && cd app/resources && makensis /DAPP_VERSION=1.2.0 installer.nsi
+# Windows:  choco install nsis && cd app/resources && makensis /DAPP_VERSION=1.5.1 installer.nsi
 # Linux:    cargo install cargo-deb && cd app && cargo deb --no-build
 # macOS:    see .github/workflows/main.yml
 ```
@@ -135,7 +135,7 @@ cargo build --release --manifest-path app/Cargo.toml
 ```
 MarkdownStudio/
 |- app/                       # Rust + GPUI application (the entire app)
-|  |- src/                    # main.rs, app.rs, preview.rs, theme.rs, i18n.rs, ipc.rs,
+|  |- src/                    # main.rs, app/*, preview.rs, theme.rs, i18n.rs, ipc.rs,
 |  |                          # settings.rs, file_assoc.rs, export/*
 |  |- assets/icons/           # App icons (.ico/.icns/.png + SVG toolbar icons)
 |  |- assets/screenshots/     # README screenshots

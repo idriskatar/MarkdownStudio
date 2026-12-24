@@ -1,7 +1,9 @@
 //! Dosya türü ilişkilendirme (eski src-tauri/src/file_assoc.rs portu).
 
+use crate::i18n::{self, Language};
+
 #[cfg(target_os = "windows")]
-pub fn register() -> Result<String, String> {
+pub fn register(lang: Language) -> Result<String, String> {
     use std::env;
     use std::os::windows::process::CommandExt;
     use std::process::Command;
@@ -9,21 +11,22 @@ pub fn register() -> Result<String, String> {
     use winreg::RegKey;
 
     const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+    let s = i18n::tr(lang);
 
-    let exe_path = env::current_exe().map_err(|e| format!("Uygulama yolu alınamadı: {}", e))?;
+    let exe_path = env::current_exe().map_err(|e| format!("{}: {}", s.assoc_win_exe_err, e))?;
     let exe_str = exe_path.to_string_lossy();
 
     let hkcu = RegKey::predef(HKEY_CURRENT_USER);
     let classes = hkcu
         .open_subkey_with_flags("Software\\Classes", KEY_WRITE)
-        .map_err(|e| format!("Kayıt defteri açılamadı: {}", e))?;
+        .map_err(|e| format!("{}: {}", s.assoc_win_reg_err, e))?;
 
     let prog_id = "MarkdownStudio.Document";
     let (prog_key, _) = classes
         .create_subkey(prog_id)
-        .map_err(|e| format!("ProgID oluşturulamadı: {}", e))?;
+        .map_err(|e| format!("{}: {}", s.assoc_win_progid_err, e))?;
     prog_key
-        .set_value("", &"Markdown Belgesi")
+        .set_value("", &"Markdown Document")
         .map_err(|e| e.to_string())?;
 
     let (icon_key, _) = prog_key
@@ -43,7 +46,7 @@ pub fn register() -> Result<String, String> {
     for ext in [".md", ".markdown", ".mdown", ".mkd"] {
         let (ext_key, _) = classes
             .create_subkey(ext)
-            .map_err(|e| format!("{} anahtarı oluşturulamadı: {}", ext, e))?;
+            .map_err(|e| format!("{} ({}): {}", s.assoc_win_ext_err, ext, e))?;
         ext_key.set_value("", &prog_id).map_err(|e| e.to_string())?;
 
         let (owp_key, _) = classes
@@ -58,41 +61,33 @@ pub fn register() -> Result<String, String> {
         .creation_flags(CREATE_NO_WINDOW)
         .spawn();
 
-    Ok("Uzantılar kayıt defterine eklendi (.md, .markdown, .mdown, .mkd). \
-Windows varsayılan uygulama seçimini kullanıcıya bıraktığı için Ayarlar > Varsayılan uygulamalar \
-sayfası açıldı; orada Markdown Studio'yu seçin."
-        .to_string())
+    Ok(s.assoc_win_ok.to_string())
 }
 
 #[cfg(target_os = "linux")]
-pub fn register() -> Result<String, String> {
+pub fn register(lang: Language) -> Result<String, String> {
     use std::process::Command;
 
+    let s = i18n::tr(lang);
     let mut last_err = None;
     for mime in ["text/markdown", "text/x-markdown"] {
         match Command::new("xdg-mime")
             .args(["default", "markdown-studio.desktop", mime])
             .status()
         {
-            Ok(s) if s.success() => {}
-            Ok(_) => last_err = Some("xdg-mime komutu başarısız oldu.".to_string()),
-            Err(e) => last_err = Some(format!("xdg-mime çalıştırılamadı: {}", e)),
+            Ok(st) if st.success() => {}
+            Ok(_) => last_err = Some(s.assoc_linux_err.to_string()),
+            Err(e) => last_err = Some(format!("{} ({})", s.assoc_linux_err, e)),
         }
     }
 
     match last_err {
-        None => Ok("Linux üzerinde Markdown dosyaları Markdown Studio ile ilişkilendirildi.".to_string()),
-        Some(e) => Err(format!(
-            "{} Uygulamanın .deb paketiyle kurulduğundan emin olun (AppImage kendini sisteme kaydetmez).",
-            e
-        )),
+        None => Ok(s.assoc_linux_ok.to_string()),
+        Some(e) => Err(e),
     }
 }
 
 #[cfg(target_os = "macos")]
-pub fn register() -> Result<String, String> {
-    Ok("macOS'ta dosya ilişkilendirme uygulama paketinin Info.plist dosyasında tanımlıdır. \
-Finder'da bir .md dosyasına sağ tıklayıp 'Bilgi Ver > Birlikte Aç' bölümünden Markdown Studio'yu seçin \
-ve 'Tümünü Değiştir'e basın."
-        .to_string())
+pub fn register(lang: Language) -> Result<String, String> {
+    Ok(i18n::tr(lang).assoc_macos_ok.to_string())
 }

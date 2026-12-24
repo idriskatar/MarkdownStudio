@@ -6,6 +6,8 @@ node_modules/
 dist/
 dist-ssr/
 
-# Local
+# Local & logs
 *.local
+*.log
+cargo_check_output.txt
 .DS_Store

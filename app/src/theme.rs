@@ -182,3 +182,20 @@ impl Palette {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn theme_mode_roundtrip_and_system_palette() {
+        for mode in ThemeMode::ALL {
+            assert_eq!(ThemeMode::from_str(mode.as_str()), Some(mode));
+        }
+        assert_eq!(ThemeMode::from_str("invalid"), None);
+        assert_eq!(palette(ThemeMode::System, false), LIGHT);
+        assert_eq!(palette(ThemeMode::System, true), DARK);
+        assert!(!palette(ThemeMode::Sepia, true).is_dark);
+        assert!(palette(ThemeMode::Nord, false).is_dark);
+    }
+}

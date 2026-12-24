@@ -48,20 +48,21 @@ fn main() {
         ipc::Instance::Unavailable => None,
     };
 
+    let theme_mode = settings::load_theme();
+    let language = settings::load_language();
+
     let (content, file_path, startup_error) = match initial_path {
         Some(path) => match std::fs::read_to_string(&path) {
             Ok(text) => (text, Some(path), None),
             Err(e) => (
                 app::DEFAULT_MD.to_string(),
                 None,
-                Some(format!("Dosya okunamadı: {}", e)),
+                Some(format!("{}: {}", i18n::tr(language).file_read_error, e)),
             ),
         },
         None => (app::DEFAULT_MD.to_string(), None, None),
     };
 
-    let theme_mode = settings::load_theme();
-    let language = settings::load_language();
     let initial = InitialState {
         content,
         file_path,

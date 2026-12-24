@@ -81,6 +81,7 @@ impl Language {
     }
 }
 
+#[allow(dead_code)]
 pub struct Strings {
     pub untitled: &'static str,
     pub local_draft: &'static str,
@@ -150,6 +151,14 @@ pub struct Strings {
     pub assoc_section: &'static str,
     pub assoc_desc: &'static str,
     pub assoc_btn: &'static str,
+    pub assoc_win_ok: &'static str,
+    pub assoc_win_exe_err: &'static str,
+    pub assoc_win_reg_err: &'static str,
+    pub assoc_win_progid_err: &'static str,
+    pub assoc_win_ext_err: &'static str,
+    pub assoc_linux_ok: &'static str,
+    pub assoc_linux_err: &'static str,
+    pub assoc_macos_ok: &'static str,
     pub about_section: &'static str,
     pub developer_label: &'static str,
     pub platform_label: &'static str,
@@ -237,6 +246,14 @@ const EN: Strings = Strings {
     assoc_section: "File Association",
     assoc_desc: "Registers .md, .markdown, .mdown and .mkd files to open with Markdown Studio. On Windows, you may need to confirm in Default apps.",
     assoc_btn: "Set as Default Markdown App",
+    assoc_win_ok: "Extensions added to registry (.md, .markdown, .mdown, .mkd). Because Windows leaves default app selection to the user, Settings > Default apps was opened; select Markdown Studio there.",
+    assoc_win_exe_err: "Could not get application path",
+    assoc_win_reg_err: "Could not open registry",
+    assoc_win_progid_err: "Could not create ProgID",
+    assoc_win_ext_err: "Could not create extension key",
+    assoc_linux_ok: "Markdown files have been associated with Markdown Studio on Linux.",
+    assoc_linux_err: "xdg-mime failed. Make sure the app is installed via the .deb package (AppImage does not register itself with the system).",
+    assoc_macos_ok: "On macOS, file associations are defined in the app bundle's Info.plist. Right-click a .md file in Finder, choose 'Get Info > Open with', select Markdown Studio, and click 'Change All'.",
     about_section: "About",
     developer_label: "Developer: İdris KATAR",
     platform_label: "Platform",
@@ -312,6 +329,14 @@ const DE: Strings = Strings {
     assoc_section: "Dateizuordnung",
     assoc_desc: "Verknüpft .md, .markdown, .mdown und .mkd mit Markdown Studio. Unter Windows muss die Auswahl ggf. in den Standard-Apps bestätigt werden.",
     assoc_btn: "Als Standard-Markdown-App festlegen",
+    assoc_win_ok: "Erweiterungen wurden in die Registrierung eingetragen (.md, .markdown, .mdown, .mkd). Da Windows die Wahl der Standard-App dem Benutzer überlässt, wurden Einstellungen > Standard-Apps geöffnet; wählen Sie dort Markdown Studio aus.",
+    assoc_win_exe_err: "Anwendungspfad konnte nicht ermittelt werden",
+    assoc_win_reg_err: "Registrierung konnte nicht geöffnet werden",
+    assoc_win_progid_err: "ProgID konnte nicht erstellt werden",
+    assoc_win_ext_err: "Erweiterungsschlüssel konnte nicht erstellt werden",
+    assoc_linux_ok: "Markdown-Dateien wurden unter Linux mit Markdown Studio verknüpft.",
+    assoc_linux_err: "xdg-mime ist fehlgeschlagen. Stellen Sie sicher, dass die App über das .deb-Paket installiert ist (AppImage registriert sich nicht im System).",
+    assoc_macos_ok: "Unter macOS sind Dateizuordnungen in der Info.plist des App-Bundles definiert. Klicken Sie im Finder mit der rechten Maustaste auf eine .md-Datei, wählen Sie 'Informationen > Öffnen mit', wählen Sie Markdown Studio und klicken Sie auf 'Alle ändern'.",
     about_section: "Über",
     developer_label: "Entwickler: İdris KATAR",
     platform_label: "Plattform",
@@ -387,6 +412,14 @@ const FR: Strings = Strings {
     assoc_section: "Association de fichiers",
     assoc_desc: "Associe les fichiers .md, .markdown, .mdown et .mkd à Markdown Studio. Sous Windows, une confirmation dans Applications par défaut peut être requise.",
     assoc_btn: "Définir par défaut pour Markdown",
+    assoc_win_ok: "Extensions ajoutées au registre (.md, .markdown, .mdown, .mkd). Windows laissant le choix de l'application par défaut à l'utilisateur, Paramètres > Applications par défaut a été ouvert ; sélectionnez-y Markdown Studio.",
+    assoc_win_exe_err: "Impossible d'obtenir le chemin de l'application",
+    assoc_win_reg_err: "Impossible d'ouvrir le registre",
+    assoc_win_progid_err: "Impossible de créer le ProgID",
+    assoc_win_ext_err: "Impossible de créer la clé d'extension",
+    assoc_linux_ok: "Les fichiers Markdown ont été associés à Markdown Studio sous Linux.",
+    assoc_linux_err: "Échec de xdg-mime. Assurez-vous que l'application est installée via le paquet .deb (AppImage ne s'enregistre pas dans le système).",
+    assoc_macos_ok: "Sous macOS, les associations de fichiers sont définies dans le fichier Info.plist du paquet. Faites un clic droit sur un fichier .md dans le Finder, choisissez 'Lire les informations > Ouvrir avec', sélectionnez Markdown Studio et cliquez sur 'Tout modifier'.",
     about_section: "À propos",
     developer_label: "Développeur : İdris KATAR",
     platform_label: "Plateforme",
@@ -462,6 +495,14 @@ const IT: Strings = Strings {
     assoc_section: "Associazione file",
     assoc_desc: "Registra i file .md, .markdown, .mdown e .mkd per aprirli con Markdown Studio. Su Windows potrebbe essere necessaria la conferma in App predefinite.",
     assoc_btn: "Imposta come app Markdown predefinita",
+    assoc_win_ok: "Estensioni aggiunte al registro (.md, .markdown, .mdown, .mkd). Poiché Windows lascia la scelta dell'app predefinita all'utente, è stata aperta la pagina Impostazioni > App predefinite; seleziona Markdown Studio lì.",
+    assoc_win_exe_err: "Impossibile ottenere il percorso dell'applicazione",
+    assoc_win_reg_err: "Impossibile aprire il registro",
+    assoc_win_progid_err: "Impossibile creare ProgID",
+    assoc_win_ext_err: "Impossibile creare la chiave di estensione",
+    assoc_linux_ok: "I file Markdown sono stati associati a Markdown Studio su Linux.",
+    assoc_linux_err: "xdg-mime non riuscito. Assicurati che l'app sia installata tramite il pacchetto .deb (AppImage non si registra nel sistema).",
+    assoc_macos_ok: "Su macOS le associazioni dei file sono definite nel file Info.plist del pacchetto. Fai clic con il tasto destro su un file .md nel Finder, scegli 'Ottieni informazioni > Apri con', seleziona Markdown Studio e fai clic su 'Modifica tutto'.",
     about_section: "Informazioni",
     developer_label: "Sviluppatore: İdris KATAR",
     platform_label: "Piattaforma",
@@ -537,6 +578,14 @@ const ES: Strings = Strings {
     assoc_section: "Asociación de archivos",
     assoc_desc: "Registra archivos .md, .markdown, .mdown y .mkd para abrirlos con Markdown Studio. En Windows puede requerir confirmación en Aplicaciones predeterminadas.",
     assoc_btn: "Establecer como app Markdown predeterminada",
+    assoc_win_ok: "Extensiones añadidas al registro (.md, .markdown, .mdown, .mkd). Como Windows deja la elección de la aplicación predeterminada al usuario, se abrió Configuración > Aplicaciones predeterminadas; selecciona Markdown Studio allí.",
+    assoc_win_exe_err: "No se pudo obtener la ruta de la aplicación",
+    assoc_win_reg_err: "No se pudo abrir el registro",
+    assoc_win_progid_err: "No se pudo crear ProgID",
+    assoc_win_ext_err: "No se pudo crear la clave de extensión",
+    assoc_linux_ok: "Los archivos Markdown se han asociado con Markdown Studio en Linux.",
+    assoc_linux_err: "xdg-mime falló. Asegúrate de que la aplicación esté instalada mediante el paquete .deb (AppImage no se registra en el sistema).",
+    assoc_macos_ok: "En macOS, las asociaciones de archivos están definidas en Info.plist del paquete. Haz clic derecho en un archivo .md en Finder, elige 'Obtener información > Abrir con', selecciona Markdown Studio y haz clic en 'Cambiar todo'.",
     about_section: "Acerca de",
     developer_label: "Desarrollador: İdris KATAR",
     platform_label: "Plataforma",
@@ -612,6 +661,14 @@ const RU: Strings = Strings {
     assoc_section: "Ассоциация файлов",
     assoc_desc: "Связывает файлы .md, .markdown, .mdown и .mkd с Markdown Studio. В Windows может потребоваться подтверждение в Приложениях по умолчанию.",
     assoc_btn: "Сделать приложением по умолчанию",
+    assoc_win_ok: "Расширения добавлены в реестр (.md, .markdown, .mdown, .mkd). Поскольку Windows оставляет выбор приложения по умолчанию пользователю, открыт раздел Параметры > Приложения по умолчанию; выберите там Markdown Studio.",
+    assoc_win_exe_err: "Не удалось получить путь к приложению",
+    assoc_win_reg_err: "Не удалось открыть реестр",
+    assoc_win_progid_err: "Не удалось создать ProgID",
+    assoc_win_ext_err: "Не удалось создать ключ расширения",
+    assoc_linux_ok: "Файлы Markdown связаны с Markdown Studio в Linux.",
+    assoc_linux_err: "Ошибка xdg-mime. Убедитесь, что приложение установлено из пакета .deb (AppImage не регистрируется в системе).",
+    assoc_macos_ok: "В macOS ассоциации файлов заданы в Info.plist пакета приложения. Нажмите правой кнопкой мыши на файл .md в Finder, выберите «Свойства > Открывать в приложении», выберите Markdown Studio и нажмите «Изменить все».",
     about_section: "О программе",
     developer_label: "Разработчик: İdris KATAR",
     platform_label: "Платформа",
@@ -687,8 +744,45 @@ const TR: Strings = Strings {
     assoc_section: "Dosya Türü İlişkilendirme",
     assoc_desc: ".md, .markdown, .mdown ve .mkd uzantılı dosyaları Markdown Studio ile açılacak şekilde kaydeder. Windows'ta son seçimi sizin yapmanız gerekebilir.",
     assoc_btn: "Varsayılan Markdown Uygulaması Yap",
+    assoc_win_ok: "Uzantılar kayıt defterine eklendi (.md, .markdown, .mdown, .mkd). Windows varsayılan uygulama seçimini kullanıcıya bıraktığı için Ayarlar > Varsayılan uygulamalar sayfası açıldı; orada Markdown Studio'yu seçin.",
+    assoc_win_exe_err: "Uygulama yolu alınamadı",
+    assoc_win_reg_err: "Kayıt defteri açılamadı",
+    assoc_win_progid_err: "ProgID oluşturulamadı",
+    assoc_win_ext_err: "Uzantı anahtarı oluşturulamadı",
+    assoc_linux_ok: "Linux üzerinde Markdown dosyaları Markdown Studio ile ilişkilendirildi.",
+    assoc_linux_err: "xdg-mime başarısız oldu. Uygulamanın .deb paketiyle kurulduğundan emin olun (AppImage kendini sisteme kaydetmez).",
+    assoc_macos_ok: "macOS'ta dosya ilişkilendirme uygulama paketinin Info.plist dosyasında tanımlıdır. Finder'da bir .md dosyasına sağ tıklayıp 'Bilgi Ver > Birlikte Aç' bölümünden Markdown Studio'yu seçin ve 'Tümünü Değiştir'e basın.",
     about_section: "Hakkında",
     developer_label: "Geliştirici: İdris KATAR",
     platform_label: "Platform",
     license_label: "Lisans: MIT",
 };
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn language_roundtrip_all_variants() {
+        for lang in Language::ALL {
+            let code = lang.as_str();
+            assert_eq!(Language::from_str(code), Some(lang));
+            assert_eq!(Language::from_str(&code.to_uppercase()), Some(lang));
+            assert!(!lang.label().is_empty());
+        }
+        assert_eq!(Language::from_str("unknown"), None);
+    }
+
+    #[test]
+    fn all_translations_have_non_empty_core_strings() {
+        for lang in Language::ALL {
+            let s = tr(lang);
+            assert!(!s.untitled.is_empty());
+            assert!(!s.file_read_error.is_empty());
+            assert!(!s.assoc_win_ok.is_empty());
+            assert!(!s.assoc_linux_ok.is_empty());
+            assert!(!s.assoc_linux_err.is_empty());
+            assert!(!s.assoc_macos_ok.is_empty());
+        }
+    }
+}
