@@ -4,6 +4,7 @@ mod app;
 mod assets;
 mod export;
 mod file_assoc;
+mod http;
 mod i18n;
 mod ipc;
 mod preview;
@@ -11,7 +12,7 @@ mod settings;
 mod theme;
 
 use std::path::PathBuf;
-use std::sync::mpsc;
+use std::sync::{Arc, mpsc};
 
 use gpui::{
     App, AppContext as _, Bounds, TaskExt as _, TitlebarOptions, WindowBounds, WindowOptions, px,
@@ -83,7 +84,10 @@ fn main() {
         format!("{} — {}", name, APP_TITLE)
     };
 
-    application().with_assets(assets::Assets).run(move |cx: &mut App| {
+    application()
+        .with_assets(assets::Assets)
+        .with_http_client(Arc::new(http::StudioHttpClient::new()))
+        .run(move |cx: &mut App| {
         gpui_component::init(cx);
         let system_dark = is_dark_appearance(cx.window_appearance());
         apply_palette(theme_mode, system_dark, cx);

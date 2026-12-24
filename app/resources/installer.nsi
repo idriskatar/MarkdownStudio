@@ -2,7 +2,7 @@
 !define APP_NAME "Markdown Studio"
 !define APP_EXE "markdown-studio.exe"
 !ifndef APP_VERSION
-!define APP_VERSION "1.5.1"
+!define APP_VERSION "1.6.0"
 !endif
 !define APP_PUBLISHER "Idris Katar"
 !define APP_UNINST_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APP_NAME}"

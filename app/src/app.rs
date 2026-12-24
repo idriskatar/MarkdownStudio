@@ -187,9 +187,21 @@ impl MarkdownApp {
         let theme_global = GpuiTheme::global(cx);
         let mono = theme_global.mono_font_family.clone();
         let stats = compute_stats(&initial.content, 1, 1);
+        let base_dir = initial
+            .file_path
+            .as_deref()
+            .and_then(|p| p.parent())
+            .map(PathBuf::from);
         let mut app = Self {
             content: initial.content.clone(),
-            preview_doc: PreviewDoc::parse(&initial.content, &p, 1.0, theme_global.font_family.clone(), mono),
+            preview_doc: PreviewDoc::parse(
+                &initial.content,
+                base_dir,
+                &p,
+                1.0,
+                theme_global.font_family.clone(),
+                mono,
+            ),
             preview_gen: 0,
             stats_gen: 0,
             stats,
@@ -365,8 +377,14 @@ impl MarkdownApp {
                 let p = theme::palette(app.theme, app.system_dark);
                 let theme_global = GpuiTheme::global(cx);
                 if app.preview_gen == preview_gen {
+                    let base_dir = app
+                        .file_path
+                        .as_deref()
+                        .and_then(|p| p.parent())
+                        .map(PathBuf::from);
                     app.preview_doc = PreviewDoc::parse(
                         &content,
+                        base_dir,
                         &p,
                         app.font_scale,
                         theme_global.font_family.clone(),

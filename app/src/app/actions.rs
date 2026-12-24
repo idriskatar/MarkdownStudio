@@ -120,8 +120,10 @@ impl MarkdownApp {
         self.content = text.clone();
         let p = theme::palette(self.theme, self.system_dark);
         let theme_global = GpuiTheme::global(cx);
+        let base_dir = path.as_deref().and_then(|p| p.parent()).map(PathBuf::from);
         self.preview_doc = PreviewDoc::parse(
             &text,
+            base_dir,
             &p,
             self.font_scale,
             theme_global.font_family.clone(),
@@ -205,6 +207,7 @@ impl MarkdownApp {
     fn save_to(&mut self, target: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
         match std::fs::write(&target, self.content.as_bytes()) {
             Ok(()) => {
+                self.preview_doc.base_dir = target.parent().map(PathBuf::from);
                 self.file_path = Some(target.clone());
                 self.is_dirty = false;
                 self.update_title(window);
